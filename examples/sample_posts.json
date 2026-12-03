@@ -1,0 +1,105 @@
+[
+  {
+    "id": "pt-1",
+    "origin": "Bluesky · busca \"linktree\"",
+    "author": "ana.desenha.bsky.social",
+    "body": "Sou ilustradora e tô cansada do Linktree, queria uma página de links mais com a minha cara pra colocar na bio. Alguém recomenda algum jeito de fazer um site próprio sem gastar uma fortuna?",
+    "url": "https://bsky.app/profile/ana.desenha.bsky.social/post/demo1",
+    "age_minutes": 35,
+    "metrics": {"likes": 4, "replies": 2, "reposts": 0},
+    "instances": ["pt-br"]
+  },
+  {
+    "id": "pt-2",
+    "origin": "Bluesky · busca \"bot discord\"",
+    "author": "lucas.streams.bsky.social",
+    "body": "Faço live na Twitch 3x por semana e queria um bot pro meu servidor do discord avisar quando eu entro em live. Alguém sabe como configurar isso?",
+    "url": "https://bsky.app/profile/lucas.streams.bsky.social/post/demo2",
+    "age_minutes": 80,
+    "metrics": {"likes": 1, "replies": 0, "reposts": 0},
+    "instances": ["pt-br"]
+  },
+  {
+    "id": "pt-3",
+    "origin": "Bluesky · busca \"site pessoal\"",
+    "author": "agencia.exemplo.bsky.social",
+    "body": "Faço sites pessoais para streamers e artistas! Orçamento sem compromisso, chama na DM.",
+    "url": "https://bsky.app/profile/agencia.exemplo.bsky.social/post/demo3",
+    "age_minutes": 20,
+    "instances": ["pt-br"]
+  },
+  {
+    "id": "pt-4",
+    "origin": "Bluesky · busca \"criar um site\"",
+    "author": "vagas.tech.bsky.social",
+    "body": "VAGA CLT: desenvolvedor front-end para criar um site institucional. Salário a combinar.",
+    "url": "https://bsky.app/profile/vagas.tech.bsky.social/post/demo4",
+    "age_minutes": 15,
+    "instances": ["pt-br"]
+  },
+  {
+    "id": "pt-5",
+    "origin": "Bluesky · busca \"site pessoal\"",
+    "author": "joana.dev.bsky.social",
+    "body": "Alguém faz um site pessoal de graça pra mim? Sou artista e não tenho grana.",
+    "url": "https://bsky.app/profile/joana.dev.bsky.social/post/demo5",
+    "age_minutes": 50,
+    "instances": ["pt-br"]
+  },
+  {
+    "id": "pt-6",
+    "origin": "Bluesky · busca \"linktree\"",
+    "author": "old.post.bsky.social",
+    "body": "Sou streamer e procuro alternativa ao linktree, alguém indica?",
+    "url": "https://bsky.app/profile/old.post.bsky.social/post/demo6",
+    "age_minutes": 2000,
+    "instances": ["pt-br"]
+  },
+  {
+    "id": "en-1",
+    "origin": "Bluesky · search \"linktree alternative\"",
+    "author": "pixelfox.bsky.social",
+    "body": "Small streamer here (Twitch, ~40 avg). Looking for a linktree alternative that actually looks like my brand. Any recommendations? Happy to pay someone if the budget is reasonable.",
+    "url": "https://bsky.app/profile/pixelfox.bsky.social/post/demo7",
+    "age_minutes": 25,
+    "metrics": {"likes": 9, "replies": 3, "reposts": 1},
+    "instances": ["en"]
+  },
+  {
+    "id": "en-2",
+    "origin": "r/IndieDev",
+    "title": "Need a simple website + press kit for my indie game before Steam Next Fest",
+    "body": "Solo dev, launching a demo in February. How do I get a decent landing page with a press kit without spending weeks on it? Willing to pay a freelancer.",
+    "url": "https://www.reddit.com/r/IndieDev/comments/demo8/",
+    "age_minutes": 140,
+    "metrics": {"score": 12, "comments": 5},
+    "instances": ["en"]
+  },
+  {
+    "id": "en-3",
+    "origin": "Bluesky · search \"discord bot\"",
+    "author": "botshop.bsky.social",
+    "body": "[For Hire] I build custom Discord bots for streamers and creators. DM me for prices!",
+    "url": "https://bsky.app/profile/botshop.bsky.social/post/demo9",
+    "age_minutes": 10,
+    "instances": ["en"]
+  },
+  {
+    "id": "en-4",
+    "origin": "Bluesky · search \"personal website\"",
+    "author": "maria.br.bsky.social",
+    "body": "Sou artista e preciso de um site pessoal, alguém sabe quanto custa?",
+    "url": "https://bsky.app/profile/maria.br.bsky.social/post/demo10",
+    "age_minutes": 12,
+    "instances": ["en"]
+  },
+  {
+    "id": "en-5",
+    "origin": "Bluesky · search \"discord bot\"",
+    "author": "random.user.bsky.social",
+    "body": "Is the new Discord bot verification process slow for anyone else?",
+    "url": "https://bsky.app/profile/random.user.bsky.social/post/demo11",
+    "age_minutes": 30,
+    "instances": ["en"]
+  }
+]

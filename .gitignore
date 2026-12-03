@@ -1,0 +1,16 @@
+# segredos
+.env
+
+# estado local (no Actions o banco vive no cache)
+data/*.db
+data/*.db-journal
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/

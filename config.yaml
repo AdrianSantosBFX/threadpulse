@@ -1,0 +1,330 @@
+# ============================================================================
+#  ThreadPulse — configuração
+#  Nada de segredo aqui: URLs de webhook e senha do Bluesky ficam no .env
+#  (local) ou nos Secrets do GitHub (Actions). Este arquivo pode ir para o Git.
+#
+#  Sintaxe dos termos (sem diferenciar maiúsculas nem acentos):
+#    site pessoal               palavra/frase inteira ("site" NÃO casa "website")
+#    stream*                    parcial: streamer, streaming, streams
+#    *bot*                      contém: chatbot, bots
+#    configurar ... servidor    até max_gap_words palavras no meio
+#    re:\bbots?\b               regex Python, aplicada ao texto já normalizado
+#  Hífen, espaço e "_" são equivalentes: "boas vindas" casa "boas-vindas".
+#
+#  Teste qualquer frase com:  threadpulse explain -i pt-br --text "..."
+# ============================================================================
+version: 1
+
+http:
+  timeout_seconds: 20
+  max_retries: 3
+  max_wait_seconds: 120          # se a API pedir mais que isso, desiste nesta execução
+  user_agent: "ThreadPulse/0.1 (+https://github.com/rutorin/threadpulse)"
+
+discord:
+  username: ThreadPulse
+  avatar_url: null
+  max_alerts_per_run: 15         # por instância; o excedente fica para a próxima execução
+  snippet_chars: 350             # tamanho do trecho do post no embed
+  min_interval_seconds: 1.0      # intervalo mínimo entre mensagens no mesmo webhook
+
+storage:
+  path: data/threadpulse.db      # relativo a este arquivo; THREADPULSE_DB sobrescreve
+  retention_days: 14
+
+collectors:
+  bluesky:
+    enabled: true
+    auth: auto                   # auto | app_password | anonymous
+    limit: 50                    # posts por busca (máx. 100)
+    sort: latest
+    request_interval_seconds: 1.0
+  reddit:
+    # Desativado: o Reddit fechou o JSON sem login (maio/2026) e os feeds RSS (nov/2026).
+    # O código continua no projeto; veja o README.
+    enabled: false
+    mode: rss                    # rss | json
+    user_agent: "python:threadpulse:v0.1.0 (+https://github.com/rutorin/threadpulse)"
+    request_interval_seconds: 7
+    subreddits_per_request: 5    # junta subreddits numa só listagem: r/a+b+c/new
+    limit: 100
+
+# Valores comuns às instâncias. As listas negative_keywords, blocked_authors e
+# negative_flairs são SOMADAS às de cada instância; o resto é sobrescrito.
+defaults:
+  rules:
+    max_age_hours: 12
+    min_score: 6
+    title_weight: 1.5            # termo encontrado no título vale ×1.5
+    min_intent_hits: 1
+    max_hits_per_group: 3        # evita post "recheado" de palavras-chave
+    signal_cap: 3                # sinais de pedido de ajuda somam no máximo 3
+    max_gap_words: 4
+    skip_nsfw: true
+    skip_replies: true           # foca em posts novos, não em respostas
+    language_guard: true
+    blocked_authors: [AutoModerator]
+    negative_flairs: [Hiring, For Hire, Self Promotion, Meme]
+    negative_keywords: [crypto, nft, airdrop, onlyfans, giveaway, sorteio]
+
+instances:
+  # --------------------------------------------------------------------------
+  - id: pt-br
+    label: PT-BR
+    language: pt
+    enabled: true
+    webhook_env: DISCORD_WEBHOOK_PTBR
+    color: "#22C55E"
+
+    sources:
+      bluesky:
+        lang: pt                 # filtro nativo de idioma da busca
+        queries:
+          - linktree
+          - link na bio
+          - site pessoal
+          - site portfolio
+          - criar um site
+          - preciso de um site
+          - bot discord
+          - servidor discord
+          - notificação de live
+      reddit:
+        subreddits: [brdev, programacao, empreendedorismo]
+        searches:
+          - '"site pessoal"'
+          - linktree
+          - { query: "bot discord", subreddit: brdev }
+
+    rules:
+      # Camada 1 — Perfil/Contexto: precisa de pelo menos 1 termo deste grupo.
+      must_match:
+        - name: perfil
+          weight: 2
+          terms:
+            - streamer
+            - minha live
+            - minhas lives
+            - fazer live
+            - em live
+            - twitch
+            - meu canal
+            - canal no youtube
+            - youtuber
+            - vtuber
+            - criador de conteudo
+            - criadora de conteudo
+            - produtor de conteudo
+            - artista
+            - ilustrador*
+            - desenhista
+            - comissoes
+            - dev indie
+            - desenvolvedor indie
+            - jogo indie
+            - meu jogo
+            - gamedev
+            - podcast
+            - comunidade no discord
+            - meu servidor
+
+      # Camada 2 — Intenção/Dor (termo: peso).
+      intent_keywords:
+        alternativa ao linktree: 4
+        substituir o linktree: 4
+        linktree: 2
+        pagina de links: 3
+        link na bio: 2
+        site pessoal: 3
+        site proprio: 3
+        meu proprio site: 3
+        site de portfolio: 3
+        portfolio online: 2
+        criar ... site: 3
+        fazer ... site: 3
+        landing page: 2
+        bot ... discord: 3
+        discord ... bot: 3
+        bot ... servidor: 3
+        configurar ... servidor: 3
+        organizar ... servidor: 2
+        automatizar ... discord: 3
+        cargos automaticos: 2
+        mensagem de boas vindas: 1
+        notificacao de live: 3
+        aviso de live: 2
+
+      # Sinais de pedido de ajuda (somam até signal_cap).
+      signal_keywords:
+        "?": 1
+        alguem sabe: 1
+        alguem conhece: 1
+        alguem recomenda: 2
+        recomendacao: 1
+        indicacao: 1
+        como faco: 1
+        preciso de ajuda: 2
+        procuro alguem: 2
+        quanto custa: 2
+        orcamento: 2
+        contratar: 2
+        estou precisando: 1
+        to precisando: 1
+
+      # Penalidades: tiram pontos sem descartar (posts de vitrine, tutoriais).
+      penalty_keywords:
+        tutorial: 1
+        curso: 1
+        meu novo site: 2
+        acabei de lancar: 2
+        lancei: 2
+
+      # Camada 3 — Lista negativa: qualquer termo descarta na hora.
+      negative_keywords:
+        - de graca
+        - gratis
+        - gratuito
+        - sem custo
+        - na faixa
+        - permuta
+        - clt
+        - vaga
+        - vagas
+        - estamos contratando
+        - carteira assinada
+        - salario
+        - estagio
+        - faco sites            # concorrentes oferecendo serviço
+        - ofereco
+        - meus servicos
+        - divulgacao
+
+  # --------------------------------------------------------------------------
+  - id: en
+    label: EN
+    language: en
+    enabled: true
+    webhook_env: DISCORD_WEBHOOK_EN
+    color: "#5865F2"
+
+    sources:
+      bluesky:
+        lang: en
+        queries:
+          - linktree alternative
+          - linktree
+          - link in bio
+          - personal website
+          - portfolio website
+          - need a website
+          - discord bot
+          - discord server setup
+          - go live notification
+      reddit:
+        subreddits: [Twitch, NewTubers, smallstreamers, discordapp, Discord_Bots, IndieDev, artbusiness]
+        searches:
+          - '"linktree alternative"'
+          - { query: "website", subreddit: Twitch }
+
+    rules:
+      must_match:
+        - name: profile
+          weight: 2
+          terms:
+            - streamer
+            - small streamer
+            - my stream*
+            - twitch
+            - youtuber
+            - my channel
+            - vtuber
+            - content creator
+            - creator
+            - artist
+            - illustrator
+            - my art
+            - commissions
+            - indie dev
+            - indie developer
+            - indie game
+            - my game
+            - gamedev
+            - solo dev
+            - podcast*
+            - my community
+            - discord community
+            - my server
+
+      intent_keywords:
+        linktree alternative: 4
+        alternative to linktree: 4
+        replace linktree: 4
+        linktree: 2
+        link in bio: 2
+        carrd: 1
+        personal website: 3
+        my own website: 3
+        portfolio site: 3
+        portfolio website: 3
+        build ... website: 3
+        make ... website: 3
+        need ... website: 3
+        landing page: 2
+        press kit: 2
+        discord bot: 3
+        custom bot: 3
+        set up ... server: 3
+        setup ... server: 3
+        automate ... discord: 3
+        auto role*: 2
+        welcome message*: 1
+        go live notification*: 3
+        stream alert*: 2
+
+      signal_keywords:
+        "?": 1
+        anyone know: 1
+        any recommendations: 2
+        recommend: 1
+        looking for: 2
+        how do i: 1
+        how can i: 1
+        need help: 2
+        help me: 1
+        what's the best: 1
+        how much: 1
+        budget: 2
+        hire someone: 2
+        willing to pay: 3
+
+      penalty_keywords:
+        tutorial: 1
+        i made: 2
+        i built: 2
+        just launched: 2
+        check out: 1
+        my new website: 2
+
+      negative_keywords:
+        - for free
+        - free of charge
+        - do it for free
+        - unpaid
+        - volunteer
+        - rev share
+        - revenue share
+        - for exposure
+        - full time position     # "I stream full time" NÃO é descartado
+        - full time role
+        - salary
+        - 401k
+        - we're hiring
+        - we are hiring
+        - job opening
+        - internship
+        - "[for hire]"
+        - for hire              # concorrentes oferecendo serviço ([Hiring] = cliente, NÃO é negativo)
+        - my services
+        - dm me for
+        - i offer
+        - promo code

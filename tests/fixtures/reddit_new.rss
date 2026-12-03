@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <category term="Twitch" label="r/Twitch"/>
+  <updated>2026-12-03T19:55:00+00:00</updated>
+  <id>/r/Twitch/new/.rss</id>
+  <title>newest submissions : Twitch</title>
+  <entry>
+    <author><name>/u/pixelfox</name><uri>https://www.reddit.com/user/pixelfox</uri></author>
+    <category term="Twitch" label="r/Twitch"/>
+    <content type="html">&lt;!-- SC_OFF --&gt;&lt;div class="md"&gt;&lt;p&gt;Small streamer here. Is there a &lt;strong&gt;linktree alternative&lt;/strong&gt; that looks better?&lt;/p&gt;&lt;/div&gt;&lt;!-- SC_ON --&gt; &amp;#32; submitted by &amp;#32; &lt;a href="https://www.reddit.com/user/pixelfox"&gt; /u/pixelfox &lt;/a&gt; &lt;br/&gt; &lt;span&gt;&lt;a href="https://www.reddit.com/r/Twitch/comments/1abcde/x/"&gt;[link]&lt;/a&gt;&lt;/span&gt; &amp;#32; &lt;span&gt;&lt;a href="https://www.reddit.com/r/Twitch/comments/1abcde/x/"&gt;[comments]&lt;/a&gt;&lt;/span&gt;</content>
+    <id>t3_1abcde</id>
+    <link href="https://www.reddit.com/r/Twitch/comments/1abcde/need_a_linktree_alternative/"/>
+    <updated>2026-12-03T19:30:00+00:00</updated>
+    <published>2026-12-03T19:30:00+00:00</published>
+    <title>Need a linktree alternative for my stream</title>
+  </entry>
+  <entry>
+    <author><name>/u/someone</name></author>
+    <category term="Twitch" label="r/Twitch"/>
+    <content type="html">&lt;p&gt;sem corpo&lt;/p&gt;</content>
+    <id>t3_2fghij</id>
+    <link href="https://www.reddit.com/r/Twitch/comments/2fghij/x/"/>
+    <published>2026-12-03T18:00:00+00:00</published>
+    <title>Second post</title>
+  </entry>
+</feed>

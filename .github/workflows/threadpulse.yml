@@ -1,0 +1,68 @@
+# Roda o ThreadPulse de graça no GitHub Actions e guarda o SQLite no cache.
+#
+# Secrets necessários (Settings → Secrets and variables → Actions):
+#   DISCORD_WEBHOOK_PTBR, DISCORD_WEBHOOK_EN, BLUESKY_HANDLE, BLUESKY_APP_PASSWORD
+#
+# Custo: repositório PÚBLICO = minutos gratuitos e ilimitados nos runners padrão.
+# Repositório PRIVADO = cota mensal do plano (2.000 min no Free). Cada execução
+# conta ~1 min arredondado, então use */30 em repo privado (~1.440 min/mês).
+name: ThreadPulse
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"     # a cada 20 min (o GitHub pode atrasar alguns minutos)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry-run (não envia ao Discord nem grava no banco)"
+        type: boolean
+        default: false
+
+# Nunca duas execuções ao mesmo tempo disputando o mesmo banco.
+concurrency:
+  group: threadpulse
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pulse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Instalar
+        run: pip install .
+
+      # Caches do Actions são imutáveis: cada execução salva uma chave nova
+      # (run_id) e a próxima restaura a mais recente pelo prefixo.
+      - name: Restaurar banco SQLite
+        uses: actions/cache/restore@v4
+        with:
+          path: data/
+          key: threadpulse-db-${{ github.run_id }}
+          restore-keys: threadpulse-db-
+
+      - name: Rodar ThreadPulse
+        env:
+          DISCORD_WEBHOOK_PTBR: ${{ secrets.DISCORD_WEBHOOK_PTBR }}
+          DISCORD_WEBHOOK_EN: ${{ secrets.DISCORD_WEBHOOK_EN }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+        run: threadpulse run --once ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      # always(): mesmo se a execução falhar, o que já foi notificado fica gravado.
+      - name: Salvar banco SQLite
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/
+          key: threadpulse-db-${{ github.run_id }}

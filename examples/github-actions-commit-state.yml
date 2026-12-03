@@ -1,0 +1,66 @@
+# ALTERNATIVA ao cache: guarda o SQLite numa branch separada ("state").
+#
+# Vantagens: o banco nunca expira (o cache do Actions some após 7 dias sem uso)
+# e dá para baixar o .db e inspecionar com qualquer cliente SQLite.
+# A branch é recriada a cada execução (force push), então não acumula histórico.
+# Desvantagens: um push a cada execução (na branch state, não na main) e o banco
+# fica visível para quem tem acesso ao repositório — use em repo PRIVADO.
+#
+# Para usar: copie para .github/workflows/threadpulse.yml (substituindo o outro).
+name: ThreadPulse (estado em branch)
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: threadpulse
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # necessário para dar push na branch state
+
+jobs:
+  pulse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - run: pip install .
+
+      - name: Baixar banco da branch state
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin state 2>/dev/null; then
+            git show origin/state:threadpulse.db > data/threadpulse.db || rm -f data/threadpulse.db
+          fi
+
+      - name: Rodar ThreadPulse
+        env:
+          DISCORD_WEBHOOK_PTBR: ${{ secrets.DISCORD_WEBHOOK_PTBR }}
+          DISCORD_WEBHOOK_EN: ${{ secrets.DISCORD_WEBHOOK_EN }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+        run: threadpulse run --once
+
+      - name: Publicar banco na branch state
+        if: always()
+        run: |
+          [ -f data/threadpulse.db ] || exit 0
+          cp data/threadpulse.db /tmp/threadpulse.db
+          git config user.name  "threadpulse-bot"
+          git config user.email "threadpulse-bot@users.noreply.github.com"
+          git checkout --orphan state-tmp
+          git rm -rf --cached . > /dev/null
+          cp /tmp/threadpulse.db threadpulse.db
+          git add -f threadpulse.db
+          git commit -m "estado $(date -u +%Y-%m-%dT%H:%MZ)" > /dev/null
+          git push -f origin state-tmp:state
