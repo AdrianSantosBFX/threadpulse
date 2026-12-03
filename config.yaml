@@ -23,7 +23,7 @@ http:
 
 discord:
   username: ThreadPulse
-  avatar_url: null
+  avatar_url: "https://raw.githubusercontent.com/rutorin/threadpulse/main/brand/png/discord-avatar-512.png"
   max_alerts_per_run: 15         # por instância; o excedente fica para a próxima execução
   snippet_chars: 350             # tamanho do trecho do post no embed
   min_interval_seconds: 1.0      # intervalo mínimo entre mensagens no mesmo webhook
