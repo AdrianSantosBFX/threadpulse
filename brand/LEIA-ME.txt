@@ -1,0 +1,26 @@
+ThreadPulse — arquivos da marca
+
+Cores
+  Tinta (fundo/ texto)      #0E1222
+  Pulso em fundo escuro     #2DE0A6
+  Pulso em fundo claro      #0E9F73
+  Fundo claro               #F4F5F8
+Tipografia do nome: Inter Display Bold (o texto dos SVGs já está convertido em contornos).
+
+svg/
+  threadpulse-logo.svg          símbolo + nome, para fundo claro (README, site)
+  threadpulse-logo-white.svg    símbolo + nome, para fundo escuro
+  threadpulse-mark.svg          só o símbolo, fundo claro
+  threadpulse-mark-white.svg    só o símbolo, fundo escuro
+  threadpulse-icon.svg          ícone de app (quadrado arredondado escuro)
+  threadpulse-icon-small.svg    versão reforçada para tamanhos pequenos (favicon)
+
+png/
+  discord-avatar-512.png        avatar do webhook/bot no Discord (o recorte circular não corta nada)
+  threadpulse-icon-512/256/128  ícone de app
+  favicon.ico, favicon-16/32/48 site
+  threadpulse-logo(-white).png  logo horizontal em 931x192
+  threadpulse-social-1200x630   imagem de compartilhamento (Open Graph) da página
+
+Use o logo com respiro de pelo menos a altura do pulso em volta.
+Não distorça, não troque as cores entre si nem aplique sombra/gradiente.
