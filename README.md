@@ -72,7 +72,7 @@ threadpulse/
 ## Começando (5 minutos)
 
 ```bash
-git clone https://github.com/rutorin/threadpulse && cd threadpulse
+git clone https://github.com/AdrianSantosBFX/threadpulse && cd threadpulse
 python -m venv .venv
 # Linux/macOS: source .venv/bin/activate   ·   Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
