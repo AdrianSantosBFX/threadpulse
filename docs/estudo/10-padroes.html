@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>10. Padrões de projeto · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="Strategy, Registry, Factory, injeção de dependência, Value Object, substituto (Null Object), tabela de despacho e cláusulas de guarda no ThreadPulse.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="10-padroes.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 3 · Capítulo 10</div>
+  <h1>Padrões de projeto</h1>
+  <p class="lead">Padrões de projeto são soluções conhecidas para problemas que se repetem. Saber o nome deles ajuda a conversar com outros devs e a reconhecer a solução quando o problema aparecer de novo. O ThreadPulse usa vários, quase sempre na forma mais simples possível.</p>
+  <div class="meta"><span>intermediário → avançado</span><span>~ 70 min</span></div>
+</header>
+<div class="callout"><span class="ico">🧩</span><p>Para cada padrão: <b>o problema</b>, <b>onde está no bot</b>, <b>por que ajuda</b> e <b>quando não usar</b>. Padrão aplicado sem problema real é só complicação.</p></div>
+
+<section id="strategy">
+  <h2>Strategy: trocar o “como” mantendo o “o quê”</h2>
+  <p><b>Problema:</b> o pipeline precisa buscar posts, mas de onde e como varia (Bluesky, Reddit, arquivo).</p>
+  <p><b>No bot:</b> <code>Collector</code> define o “o quê” (<code>collect</code>); cada subclasse é uma estratégia diferente. O mesmo vale para <code>Notifier</code>: Discord e terminal são duas estratégias de avisar.</p>
+<pre><code class="py">
+for name in instance.sources:
+    collector = self.collectors.get(name)
+    result = collector.collect(instance)      # não importa qual coletor é
+</code></pre>
+  <a class="where" href="codigo.html?f=collectors/base.py&amp;q=class Collector">collectors/base.py</a>
+  <p><b>Por que ajuda:</b> adicionar uma fonte não mexe no pipeline. Em Python, basta que o objeto tenha um método <code>collect</code> (<i>duck typing</i>); a ABC só torna o contrato explícito e verificado.</p>
+  <p><b>Quando não usar:</b> se só existe e só vai existir uma forma de fazer, uma função simples basta.</p>
+</section>
+
+<section id="registry">
+  <h2>Registry: um catálogo de opções</h2>
+  <p><b>Problema:</b> a config diz <code>bluesky:</code> como texto. Como transformar esse texto na classe certa?</p>
+<pre><code class="py">
+REGISTRY: dict[str, type[Collector]] = {
+    BlueskyCollector.name: BlueskyCollector,
+    RedditCollector.name: RedditCollector,
+}
+</code></pre>
+  <a class="where" href="codigo.html?f=collectors/__init__.py&amp;q=REGISTRY">collectors/__init__.py</a>
+  <p><b>Por que ajuda:</b> o <code>config.py</code> valida qualquer coletor sem conhecê-lo: <code>REGISTRY[name].validate_settings(…)</code>. Uma fonte desconhecida gera uma mensagem que lista as disponíveis, tiradas do próprio registro.</p>
+  <p><b>Quando não usar:</b> com uma ou duas opções fixas, um <code>if</code> é mais direto.</p>
+</section>
+
+<section id="factory">
+  <h2>Factory: delegar a criação</h2>
+  <p><b>Problema:</b> o pipeline precisa de um notificador por instância, mas não deve saber se é Discord ou terminal, nem de onde vem o webhook.</p>
+  <p><b>No bot:</b> duas fábricas. <code>build_collectors(config, http)</code> cria os coletores ativos; <code>notifier_factory(instance)</code>, uma closure no <code>cli.py</code>, cria o notificador certo para cada instância.</p>
+  <a class="where" href="codigo.html?f=cli.py&amp;q=def notifier_factory">cli.py · notifier_factory</a>
+  <p><b>Por que ajuda:</b> a decisão “dry-run ou Discord” fica num lugar só. O pipeline só sabe chamar a fábrica.</p>
+</section>
+
+<section id="di">
+  <h2>Injeção de dependência</h2>
+  <p><b>Problema:</b> como testar um código que dorme 8 segundos entre tentativas, ou que depende da hora atual?</p>
+  <p><b>Solução:</b> em vez de a peça buscar suas dependências, ela as <b>recebe</b>. O bot injeta coisas em vários níveis:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Quem recebe</th><th>O quê</th><th>No teste vira</th></tr></thead>
+    <tbody>
+      <tr><td><code>HttpClient</code></td><td><code>session</code>, <code>sleep</code>, <code>monotonic</code>, <code>wall_clock</code></td><td><code>FakeSession</code>, <code>sleeps.append</code></td></tr>
+      <tr><td><code>Collector</code></td><td><code>http</code>, <code>clock</code></td><td>cliente com sessão falsa, relógio fixo</td></tr>
+      <tr><td><code>RuleEngine.evaluate</code></td><td><code>now</code></td><td><code>NOW = datetime(2026, 12, 3, 20, 0)</code></td></tr>
+      <tr><td><code>Pipeline</code></td><td>coletores, store, fábrica, <code>clock</code></td><td><code>StaticCollector</code>, <code>RecordingNotifier</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Sempre com um <b>valor padrão</b> que funciona em produção (<code>sleep=time.sleep</code>). Quem usa normalmente nem percebe que dá para trocar.</p>
+  <p><b>Quando não usar:</b> não injete o que nunca vai variar. Injetar <code>math.sqrt</code> seria cerimônia sem ganho.</p>
+</section>
+
+<section id="value-object">
+  <h2>Value Object: dados imutáveis</h2>
+  <p><b>Problema:</b> um <code>Post</code> passa pelo coletor, pelo motor, pelo notificador e pelo banco. Se alguém alterar o post no caminho, os outros veem uma versão diferente.</p>
+  <p><b>No bot:</b> <code>Post</code>, <code>Rules</code>, <code>Term</code>, <code>Hit</code>, <code>Alert</code> e todos os objetos de config são dataclasses <code>frozen=True</code>. São definidos pelos seus valores, não por uma identidade, e não mudam.</p>
+  <p><b>Por que ajuda:</b> elimina uma classe inteira de bugs (“quem mudou isso?”) e deixa os objetos seguros para compartilhar.</p>
+</section>
+
+<section id="null-object">
+  <h2>Um substituto que não faz nada perigoso</h2>
+  <p><b>Problema:</b> o dry-run precisa rodar o fluxo inteiro sem mandar nada para o Discord e sem gravar no banco.</p>
+  <p><b>No bot:</b> em vez de espalhar <code>if dry_run</code> pelo código, a raiz de composição troca as peças. O <code>ConsoleNotifier</code> cumpre o contrato imprimindo no terminal. O <code>Store(readonly=True)</code> aceita <code>record</code> e simplesmente não grava. É uma variação do padrão <b>Null Object</b>: um objeto que obedece à interface, mas com efeito neutro.</p>
+<pre><code class="py">
+def record(self, instance_id, post, status, score=None, reason=None):
+    if self.readonly:
+        return
+    ...
+</code></pre>
+  <a class="where" href="codigo.html?f=storage.py&amp;q=def record">storage.py</a>
+</section>
+
+<section id="dispatch">
+  <h2>Tabela de despacho</h2>
+  <p><b>Problema:</b> escolher entre várias ações a partir de um valor.</p>
+  <p><b>No bot:</b> o dicionário <code>handlers</code> do <code>cli.py</code> mapeia o nome do comando para a função; o <code>http.py</code> mapeia o status para a classe de erro com <code>{401: AuthError, 403: BlockedError, 404: NotFoundError}.get(status, HttpError)</code>.</p>
+  <p><b>Por que ajuda:</b> trocar uma escada de <code>if/elif</code> por dados. Adicionar um comando é adicionar uma linha no dicionário.</p>
+</section>
+
+<section id="pipeline">
+  <h2>Pipeline</h2>
+  <p>O próprio nome do módulo principal é um padrão: uma sequência de etapas em que a saída de uma é a entrada da próxima. Cada etapa pode ser entendida e testada sozinha. No bot as etapas são métodos de uma classe (<code>_collect</code>, avaliação, <code>_deliver</code>), e não objetos independentes, porque elas não mudam de ordem nem são reaproveitadas em outro lugar. É a versão mais simples que resolve.</p>
+</section>
+
+<section id="guard">
+  <h2>Cláusulas de guarda</h2>
+  <p>Tratar os casos especiais primeiro e sair cedo, para o caso principal ficar sem indentação:</p>
+<pre><code class="py">
+def collect(self, instance):
+    result = CollectResult()
+    if self._disabled_reason:
+        return result
+    ...
+</code></pre>
+  <p>Aparece em quase toda função do bot: <code>if not text: return ""</code>, <code>if self.readonly: return</code>, <code>if not uri or not handle: return None</code>.</p>
+</section>
+
+<section id="quiz">
+  <h2>Confira o que aprendeu</h2>
+  <details class="quiz"><summary>Qual padrão permite que o teste do pipeline use um coletor que devolve posts fixos?</summary><p>Strategy (o coletor é trocável por qualquer objeto que cumpra o contrato) junto com injeção de dependência (o pipeline recebe os coletores em vez de criá-los).</p></details>
+  <details class="quiz"><summary>Se você precisasse guardar o histórico no Postgres, qual padrão aplicaria primeiro?</summary><p>Criaria uma porta (classe abstrata) para o armazenamento, com <code>is_seen</code>, <code>record</code>, <code>prune</code> e <code>record_run</code>, faria o <code>Store</code> atual implementá-la e só então escreveria o adaptador do Postgres. A escolha entre os dois ficaria na raiz de composição.</p></details>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4. Classes e dataclasses · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="Classes, herança, super(), @property, @classmethod, dataclasses congeladas, classes abstratas e gerenciadores de contexto no ThreadPulse.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="04-classes.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 1 · Capítulo 4</div>
+  <h1>Classes e dataclasses</h1>
+  <p class="lead">Classes juntam dados e comportamento. O ThreadPulse usa dois tipos bem diferentes: classes de <b>dados</b> (Post, Rules, configs), quase sempre dataclasses congeladas, e classes de <b>comportamento</b> (coletores, notificadores, cliente HTTP), organizadas por herança.</p>
+  <div class="meta"><span>intermediário</span><span>~ 70 min</span></div>
+</header>
+<div class="goals"><b>Ao terminar, você vai saber:</b><ul>
+  <li>escrever uma classe com <code>__init__</code> e <code>self</code>;</li>
+  <li>usar herança e <code>super()</code>;</li>
+  <li>a diferença entre método comum, <code>@property</code> e <code>@classmethod</code>;</li>
+  <li>criar dataclasses, inclusive congeladas;</li>
+  <li>definir um contrato com <code>ABC</code> e usar <code>with</code> nas suas classes.</li>
+</ul></div>
+
+<section id="classe">
+  <h2>Uma classe comum</h2>
+<pre><code class="py">
+class ConsoleNotifier(Notifier):
+    def __init__(self, stream: TextIO | None = None, snippet_chars: int = 280) -&gt; None:
+        self.stream = stream or sys.stdout
+        self.snippet_chars = snippet_chars
+        self.color = hasattr(self.stream, "isatty") and self.stream.isatty()
+        self.sent: list[Alert] = []
+
+    def send(self, alert: Alert) -&gt; bool:
+        ...
+        print("\n".join(lines) + "\n", file=self.stream)
+        self.sent.append(alert)
+        return True
+</code></pre>
+  <a class="where" href="codigo.html?f=notifiers/console.py">notifiers/console.py</a>
+  <ul>
+    <li><code>__init__</code> roda quando você cria o objeto: <code>ConsoleNotifier(snippet_chars=350)</code>.</li>
+    <li><code>self</code> é o próprio objeto. <code>self.stream = …</code> guarda um <b>atributo</b> nele.</li>
+    <li>Todo método recebe <code>self</code> como primeiro parâmetro; o Python passa automaticamente.</li>
+  </ul>
+  <div class="callout analogy"><span class="ico">🍪</span><p>A classe é a forma; cada objeto é um biscoito. <code>ConsoleNotifier</code> é a forma. O notificador que o <code>cmd_run</code> cria é um biscoito, com seu próprio <code>stream</code> e sua própria lista <code>sent</code>.</p></div>
+</section>
+
+<section id="heranca">
+  <h2>Herança e <code>super()</code></h2>
+  <p>Uma classe pode herdar de outra: ganha tudo que a mãe tem e pode acrescentar ou trocar partes. O projeto usa herança de três jeitos.</p>
+  <h3>1. Para cumprir um contrato</h3>
+  <p><code>BlueskyCollector</code>, <code>RedditCollector</code> e <code>ReplayCollector</code> herdam de <code>Collector</code>. O coletor do Bluesky chama o construtor da mãe e depois faz o seu próprio trabalho:</p>
+<pre><code class="py">
+class BlueskyCollector(Collector):
+    def __init__(self, http, settings, clock=utcnow, *, handle=None, app_password=None):
+        super().__init__(http, settings, clock)     # a mãe guarda http, settings e clock
+        self.handle = ...                             # depois, o específico do Bluesky
+</code></pre>
+  <a class="where" href="codigo.html?f=collectors/bluesky.py&amp;q=def __init__">collectors/bluesky.py</a>
+  <h3>2. Para criar famílias de erros</h3>
+  <p><code>BlockedError(HttpError)</code>: um erro 403 <b>é um</b> erro HTTP. Quem quiser tratar todos, captura <code>HttpError</code>; quem quiser só o 403, captura <code>BlockedError</code>. Veja o <a href="06-erros.html#propria">capítulo 6</a>.</p>
+  <h3>3. Para personalizar uma classe da biblioteca</h3>
+  <p><code>_TextExtractor(HTMLParser)</code> herda o leitor de HTML do Python e só sobrescreve três métodos (<code>handle_starttag</code>, <code>handle_endtag</code>, <code>handle_data</code>). O <code>HTMLParser</code> faz o trabalho difícil e chama esses métodos nos momentos certos.</p>
+  <a class="where" href="codigo.html?f=textutils.py&amp;q=class _TextExtractor">textutils.py</a>
+</section>
+
+<section id="property">
+  <h2><code>@property</code>: um método que parece atributo</h2>
+<pre><code class="py">
+@property
+def webhook_url(self) -&gt; str | None:
+    value = os.getenv(self.webhook_env, "").strip()
+    return value or None
+</code></pre>
+  <a class="where" href="codigo.html?f=config.py&amp;q=def webhook_url">config.py</a>
+  <p>Você lê <code>instance.webhook_url</code>, sem parênteses, e o método roda por trás. Use quando o valor é <b>calculado</b> a partir de outros: aqui, ele lê a variável de ambiente na hora. O <code>Post.display_title</code> e o <code>MatchResult.tier</code> seguem a mesma ideia.</p>
+</section>
+
+<section id="classmethod">
+  <h2><code>@classmethod</code>: métodos da classe</h2>
+  <p>Um método comum precisa de um objeto (<code>self</code>). Um <code>@classmethod</code> recebe a <b>classe</b> (<code>cls</code>) e pode ser chamado sem criar objeto nenhum. Dois usos no bot:</p>
+  <h3>Construtor alternativo</h3>
+<pre><code class="py">
+@classmethod
+def parse(cls, raw: str, weight: float = 1.0, max_gap: int = 3) -&gt; "Term":
+    return cls(raw=raw.strip(), pattern=compile_term(raw, max_gap), weight=float(weight))
+</code></pre>
+  <a class="where" href="codigo.html?f=matching.py&amp;q=def parse">matching.py</a>
+  <p><code>Term.parse("stream*", 2)</code> lê melhor do que montar a regex na mão e passar para <code>Term(...)</code>.</p>
+  <h3>Trabalho que acontece antes de existir um objeto</h3>
+  <p><code>validate_settings</code> e <code>validate_source</code> são <code>@classmethod</code> porque o <code>config.py</code> valida a configuração de cada coletor <b>antes</b> de criar qualquer um: <code>REGISTRY[name].validate_settings(settings)</code>.</p>
+</section>
+
+<section id="classvar">
+  <h2>Atributos de classe</h2>
+<pre><code class="py">
+class Collector(ABC):
+    name: ClassVar[str]
+    SETTINGS_DEFAULTS: ClassVar[dict[str, Any]] = {"enabled": True}
+</code></pre>
+  <p>Atributos declarados no corpo da classe, fora de métodos, pertencem à classe e são compartilhados. <code>BlueskyCollector.name</code> é <code>"bluesky"</code> sem criar objeto. É assim que o <code>REGISTRY</code> é montado: <code>{BlueskyCollector.name: BlueskyCollector}</code>.</p>
+</section>
+
+<section id="dataclass">
+  <h2>Dataclasses: classes de dados sem repetição</h2>
+  <p>Sem dataclass, o <code>Post</code> precisaria de um <code>__init__</code> com 14 parâmetros e 14 linhas <code>self.x = x</code>. Com o decorador, basta declarar os campos:</p>
+<pre><code class="py">
+@dataclass(frozen=True)
+class Post:
+    id: str
+    source: str
+    ...
+    author: str | None = None
+    metrics: dict[str, int] = field(default_factory=dict)
+</code></pre>
+  <a class="where" href="codigo.html?f=models.py">models.py</a>
+  <p>O <code>@dataclass</code> gera automaticamente <code>__init__</code>, <code>__repr__</code> (o texto no <code>print</code>) e <code>__eq__</code> (dois posts com os mesmos campos são iguais).</p>
+<pre><code class="py">
+&gt;&gt;&gt; from threadpulse.config import DiscordConfig
+&gt;&gt;&gt; DiscordConfig()
+DiscordConfig(username='ThreadPulse', avatar_url=None, max_alerts_per_run=15, snippet_chars=350, min_interval_seconds=1.0)
+</code></pre>
+</section>
+
+<section id="frozen">
+  <h2><code>frozen=True</code>: objetos que não mudam</h2>
+<pre><code class="py">
+&gt;&gt;&gt; from threadpulse.http import HttpSettings
+&gt;&gt;&gt; s = HttpSettings()
+&gt;&gt;&gt; s.max_retries = 10
+dataclasses.FrozenInstanceError: cannot assign to field 'max_retries'
+</code></pre>
+  <p>Para “mudar” um objeto congelado, crie uma cópia com <code>dataclasses.replace</code>, como o <code>config.py</code> faz ao desligar a guarda de idioma:</p>
+<pre><code class="py">
+rules = _replace(rules, language_guard=False)     # usa dataclasses.replace por dentro
+</code></pre>
+  <p>Bônus: objetos congelados podem ser chave de dicionário e item de <code>set</code>, porque o Python consegue calcular um <i>hash</i> estável para eles.</p>
+</section>
+
+<section id="default-factory">
+  <h2><code>field(default_factory=…)</code></h2>
+  <p>Pelo mesmo motivo da <a href="03-funcoes.html#padrao-mutavel">armadilha do padrão mutável</a>, uma dataclass não aceita <code>metrics: dict = {}</code>: o Python recusa com erro. <code>default_factory=dict</code> passa a <b>função</b> <code>dict</code>, chamada a cada novo objeto para criar um dicionário vazio só dele.</p>
+</section>
+
+<section id="abc">
+  <h2>Classes abstratas: um contrato</h2>
+<pre><code class="py">
+from abc import ABC, abstractmethod
+
+class Notifier(ABC):
+    @abstractmethod
+    def send(self, alert: Alert) -&gt; bool:
+        """Entrega o alerta. True = entregue; False = falha temporária."""
+</code></pre>
+  <a class="where" href="codigo.html?f=notifiers/base.py&amp;q=class Notifier">notifiers/base.py</a>
+  <p>Uma classe que herda de <code>ABC</code> e tem métodos <code>@abstractmethod</code> não pode ser instanciada diretamente. Uma subclasse só pode ser criada se implementar todos eles:</p>
+<pre><code class="py">
+&gt;&gt;&gt; class Quebrado(Notifier): pass
+&gt;&gt;&gt; Quebrado()
+TypeError: Can't instantiate abstract class Quebrado ... 'send'
+</code></pre>
+  <p>Na prática, a ABC é a lista do que uma peça precisa saber fazer para encaixar no bot. É ela que permite trocar Discord por terminal sem o pipeline perceber. Mais no <a href="10-padroes.html#strategy">capítulo 10</a>.</p>
+</section>
+
+<section id="dunder">
+  <h2>Métodos especiais (dunder)</h2>
+  <p>Métodos com dois sublinhados de cada lado (<i>double underscore</i>, “dunder”) são chamados pelo Python em situações especiais: <code>__init__</code> ao criar, <code>__repr__</code> ao exibir, <code>__eq__</code> no <code>==</code>, <code>__len__</code> no <code>len()</code>. Implementá-los faz sua classe se comportar como os tipos nativos.</p>
+</section>
+
+<section id="context-manager">
+  <h2>Gerenciadores de contexto: <code>with</code></h2>
+  <p>Você já viu <code>with open(arquivo) as f:</code>: ao sair do bloco, o arquivo é fechado, mesmo se der erro. O <code>Store</code> oferece o mesmo para o banco:</p>
+<pre><code class="py">
+class Store:
+    def __enter__(self) -&gt; "Store":
+        return self
+
+    def __exit__(self, *exc: object) -&gt; None:
+        self.close()
+</code></pre>
+  <a class="where" href="codigo.html?f=storage.py&amp;q=def __enter__">storage.py</a>
+<pre><code class="py">
+with Store(config.storage.path, readonly=args.dry_run) as store:
+    pipeline = Pipeline(config, collectors, store, ...)
+    ...
+# aqui a conexão já está fechada, aconteça o que acontecer
+</code></pre>
+  <p><code>__enter__</code> roda na entrada do <code>with</code> e o que ele devolve vai para o <code>as</code>. <code>__exit__</code> roda na saída e recebe informações sobre um eventual erro (aqui ignoradas com <code>*exc</code>).</p>
+</section>
+
+<section id="quiz">
+  <h2>Confira o que aprendeu</h2>
+  <details class="quiz"><summary>Por que <code>MatchResult</code> não é <code>frozen</code>, se quase todo o resto é?</summary><p>Ele é montado de uma vez no fim de <code>evaluate</code> e não é compartilhado entre partes diferentes do programa por muito tempo, então congelar traria pouco ganho. É uma decisão pragmática: o importante é ninguém alterá-lo, e ninguém altera.</p></details>
+  <details class="quiz"><summary>O <code>ReplayCollector</code> não chama <code>super().__init__</code>. Isso é um problema?</summary><p>Funciona porque ele define na mão os atributos que o resto do código usa (<code>settings</code>, <code>clock</code>). Mas é frágil: se a classe-mãe ganhar um atributo novo no construtor, o replay não o terá. Chamar <code>super().__init__</code> com valores vazios seria mais seguro.</p></details>
+  <details class="quiz"><summary>Quando usar <code>@property</code> em vez de um atributo comum?</summary><p>Quando o valor depende de outros dados ou precisa ser lido na hora (como a variável de ambiente do webhook). Se o valor é fixo depois de criado, um atributo comum basta.</p></details>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

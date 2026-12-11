@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>5. Fluxo, laços e comprehensions · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="if, for, while, enumerate, break/continue, comprehensions, geradores, walrus, fatiamento, f-strings, sorted e desempacotamento no ThreadPulse.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="05-fluxo.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 1 · Capítulo 5</div>
+  <h1>Fluxo, laços e comprehensions</h1>
+  <p class="lead">Este capítulo junta as ferramentas que fazem o código do bot ser curto: decisões, repetições e as formas compactas que o Python oferece para transformar coleções.</p>
+  <div class="meta"><span>básico → intermediário</span><span>~ 60 min</span></div>
+</header>
+<div class="goals"><b>Ao terminar, você vai saber:</b><ul>
+  <li>usar <code>for</code> com <code>enumerate</code>, <code>break</code> e <code>continue</code>;</li>
+  <li>escrever comprehensions de lista, dicionário e conjunto;</li>
+  <li>a diferença entre lista e gerador;</li>
+  <li>formatar números com f-strings e ordenar por mais de um critério.</li>
+</ul></div>
+
+<section id="if">
+  <h2>Decisões e o “valor verdadeiro”</h2>
+  <p>Além do <code>if/elif/else</code> clássico, o bot usa muito a <b>expressão condicional</b>, um <code>if</code> que cabe numa linha e devolve um valor:</p>
+<pre><code class="py">
+state = "ativo" if settings.get("enabled") else "desativado"
+ext = ".rss" if mode == "rss" else ".json"
+</code></pre>
+  <p>E o <code>or</code> como “valor padrão”, já visto no <a href="02-tipos.html#none">capítulo 2</a>: <code>limit = src.get("limit") or self.settings["limit"]</code>.</p>
+</section>
+
+<section id="for">
+  <h2>Laços</h2>
+  <h3><code>enumerate</code>: índice e item juntos</h3>
+<pre><code class="py">
+for i, raw_inst in enumerate(raw_instances):
+    inst = _parse_instance(v, raw_inst, f"instances[{i}]", default_rules, collectors)
+</code></pre>
+  <a class="where" href="codigo.html?f=config.py&amp;q=enumerate(raw_instances)">config.py</a>
+  <p>O índice <code>i</code> serve para a mensagem de erro dizer exatamente qual instância está errada: <code>instances[1].id</code>.</p>
+
+  <h3><code>break</code> e <code>continue</code></h3>
+  <p>No coletor do Bluesky, os dois aparecem no mesmo laço e mostram uma decisão de projeto:</p>
+<pre><code class="py">
+for query in src["queries"]:
+    try:
+        data = self._search(query, lang, since, limit)
+    except (BlockedError, AuthError, NetworkError, RateLimitedError) as exc:
+        ...
+        break           # problema geral: para todas as buscas
+    except HttpError as exc:
+        ...
+        continue        # problema só desta busca: vai para a próxima
+</code></pre>
+  <a class="where" href="codigo.html?f=collectors/bluesky.py&amp;q=for query in">collectors/bluesky.py</a>
+  <p><code>break</code> sai do laço inteiro; <code>continue</code> pula para a próxima volta.</p>
+
+  <h3><code>range</code> com passo</h3>
+<pre><code class="py">
+for i in range(0, len(subs), size):      # 0, 5, 10, ...
+    chunk = "+".join(subs[i : i + size])
+</code></pre>
+  <p>O terceiro argumento de <code>range</code> é o passo. Junto com o fatiamento, divide uma lista em pedaços de 5.</p>
+
+  <h3><code>while True</code> com saída</h3>
+<pre><code class="py">
+while True:
+    stats = pipeline.run(only or None)
+    ...
+    if not args.loop or stop.is_set():
+        break
+    if stop.wait(args.interval * 60):
+        break
+</code></pre>
+  <a class="where" href="codigo.html?f=cli.py&amp;q=while True">cli.py</a>
+  <p>Um laço “infinito” com duas saídas: sem <code>--loop</code>, roda uma vez e sai; com <code>--loop</code>, espera o intervalo e repete até receber Ctrl+C.</p>
+</section>
+
+<section id="comprehension">
+  <h2>Comprehensions</h2>
+  <p>Uma comprehension cria uma coleção a partir de outra, numa linha só. A forma geral é <code>[o_que_guardar for item in coleção if condição]</code>.</p>
+  <div class="compare">
+    <div><b>Com laço</b>
+<pre><code class="py">
+negatives = []
+for t in r.negatives:
+    if t.pattern.search(full):
+        negatives.append(t.raw)
+</code></pre></div>
+    <div><b>Com comprehension (como no bot)</b>
+<pre><code class="py">
+negatives = [t.raw for t in r.negatives
+             if t.pattern.search(full)]
+</code></pre></div>
+  </div>
+  <a class="where" href="codigo.html?f=matching.py&amp;q=negatives = [">matching.py</a>
+  <h3>Dicionário e conjunto</h3>
+<pre><code class="py">
+# dict: soma cada contador de todas as instâncias
+totals = {k: sum(getattr(s, k) for s in self.instances.values()) for k in keys}
+
+# set: idiomas sem a região ("pt-BR" vira "pt")
+bases = {lang.split("-")[0].lower() for lang in langs if lang}
+</code></pre>
+  <p>Use comprehension quando a transformação é simples. Se precisar de vários <code>if</code>s ou de <code>try</code>, um laço normal fica mais legível. O próprio bot faz essa escolha: <code>_parse_terms</code> usa laço porque cada item pode ter três formatos.</p>
+</section>
+
+<section id="gerador">
+  <h2>Geradores: um item de cada vez</h2>
+  <p>Trocando os colchetes por parênteses, você tem uma <b>expressão geradora</b>. Ela não monta a lista inteira: produz um item por vez, só quando alguém pede.</p>
+<pre><code class="py">
+pt = sum(1 for t in tokens if t in PT_STOPWORDS)
+</code></pre>
+  <p>Aqui não há necessidade de guardar uma lista de uns: o <code>sum</code> vai somando conforme o gerador produz. Funções como <code>sum</code>, <code>any</code>, <code>all</code>, <code>"".join</code> e <code>next</code> aceitam geradores.</p>
+<pre><code class="py">
+first = next((line.strip() for line in self.body.splitlines() if line.strip()), "")
+</code></pre>
+  <a class="where" href="codigo.html?f=models.py&amp;q=first = next">models.py</a>
+  <p><code>next</code> pega o primeiro item que o gerador produzir e <b>para</b>: as outras linhas nem são examinadas. O segundo argumento, <code>""</code>, é a resposta se não houver nenhuma linha.</p>
+  <p><code>any</code> faz algo parecido no <code>_hits</code>: <code>any(start &gt;= s and end &lt;= e for s, e in taken)</code> para no primeiro trecho que contém o atual.</p>
+</section>
+
+<section id="walrus">
+  <h2>O operador morsa <code>:=</code></h2>
+<pre><code class="py">
+if bad := unknown_keys(raw, cls.SETTINGS_DEFAULTS):
+    raise SettingsError(f"chaves desconhecidas: {', '.join(bad)}")
+</code></pre>
+  <a class="where" href="codigo.html?f=collectors/bluesky.py&amp;q=bad :=">collectors/bluesky.py</a>
+  <p>Atribui e testa ao mesmo tempo (o nome vem dos “olhos e presas” do símbolo). Sem ele, seriam duas linhas: <code>bad = unknown_keys(…)</code> e <code>if bad:</code>. Útil quando o valor só interessa se for verdadeiro.</p>
+</section>
+
+<section id="fatiamento">
+  <h2>Fatiamento</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Expressão</th><th>Resultado</th><th>No bot</th></tr></thead>
+    <tbody>
+      <tr><td><code>texto[:119]</code></td><td>os 119 primeiros caracteres</td><td>título longo do <code>Post</code></td></tr>
+      <tr><td><code>hits[:3]</code></td><td>os 3 primeiros itens</td><td><code>max_hits_per_group</code></td></tr>
+      <tr><td><code>subs[i : i + 5]</code></td><td>5 itens a partir de <code>i</code></td><td>subreddits por requisição</td></tr>
+      <tr><td><code>raw[3:]</code></td><td>tudo depois dos 3 primeiros</td><td>tirar o <code>re:</code> de um termo</td></tr>
+      <tr><td><code>uri.rsplit("/", 1)[-1]</code></td><td>o último pedaço</td><td>id curto do post do Bluesky</td></tr>
+    </tbody>
+  </table></div>
+  <p>Fatiar nunca dá erro por passar do tamanho: <code>"abc"[:10]</code> é <code>"abc"</code>. Índices negativos contam do fim.</p>
+</section>
+
+<section id="fstring">
+  <h2>f-strings e formatação</h2>
+  <p>Uma f-string começa com <code>f</code> e aceita expressões entre chaves. Depois de <code>:</code> vem o formato:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Código</th><th>Valor</th><th>Saída</th></tr></thead>
+    <tbody>
+      <tr><td><code>f"{score:g}"</code></td><td>11.0</td><td><code>11</code> (sem zeros inúteis)</td></tr>
+      <tr><td><code>f"{mins:02d}"</code></td><td>5</td><td><code>05</code></td></tr>
+      <tr><td><code>f"{wait:.1f}s"</code></td><td>2.345</td><td><code>2.3s</code></td></tr>
+      <tr><td><code>f"{row['source']:&lt;8}"</code></td><td>"bluesky"</td><td><code>bluesky&nbsp;</code> (alinhado à esquerda em 8)</td></tr>
+      <tr><td><code>f"{version!r}"</code></td><td>2</td><td><code>2</code>, ou <code>'2'</code> se for texto (mostra o tipo)</td></tr>
+    </tbody>
+  </table></div>
+  <p>O <code>!r</code> usa o <code>repr</code>, que mostra aspas em textos. Em mensagens de erro, ajuda a ver se o problema é <code>2</code> ou <code>"2"</code>.</p>
+  <div class="callout"><span class="ico">📝</span><p>Nos logs o bot <b>não</b> usa f-string: <code>log.info("[%s] coletados=%d", instance.id, st.fetched)</code>. O <code>logging</code> só monta o texto se a mensagem for realmente exibida, o que economiza trabalho para mensagens de DEBUG desligadas.</p></div>
+</section>
+
+<section id="sorted">
+  <h2>Ordenar por vários critérios</h2>
+<pre><code class="py">
+found.sort(key=lambda item: (-item[0], -(item[1][1] - item[1][0])))
+</code></pre>
+  <a class="where" href="codigo.html?f=matching.py&amp;q=found.sort">matching.py</a>
+  <p>A <code>key</code> devolve uma tupla, e tuplas são comparadas elemento por elemento: primeiro o peso, depois o tamanho do trecho. O sinal de menos inverte a ordem, então o maior peso vem primeiro e, em empate, o trecho mais longo.</p>
+<pre><code class="py">
+&gt;&gt;&gt; sorted([(2, "b"), (4, "a"), (2, "a")])
+[(2, 'a'), (2, 'b'), (4, 'a')]
+&gt;&gt;&gt; sorted([3, 1, 2], key=lambda n: -n)
+[3, 2, 1]
+</code></pre>
+  <p>O <code>sort</code> do Python é <b>estável</b>: itens empatados mantêm a ordem original. O <code>_hits</code> se aproveita disso: em empate total, vale a ordem em que os termos aparecem na config.</p>
+</section>
+
+<section id="unpacking">
+  <h2>Desempacotamento</h2>
+<pre><code class="py">
+EXIT_OK, EXIT_CONFIG, EXIT_COLLECTION_FAILED = 0, 1, 2           # várias atribuições
+self._access_jwt, self._refresh_jwt = data["accessJwt"], data.get("refreshJwt")
+hours, mins = divmod(minutes, 60)                                 # função que devolve tupla
+for label, url, params in requests_:                              # no for
+inst, post, result = alert.instance, alert.post, alert.result
+</code></pre>
+  <p>E o <code>*</code> espalha uma lista dentro de outra:</p>
+<pre><code class="py">
+text = "\n".join([f"### ThreadPulse{mode}", "| instância | ... |", "|---|...", *rows, ""])
+</code></pre>
+  <a class="where" href="codigo.html?f=cli.py&amp;q=*rows">cli.py</a>
+</section>
+
+<section id="quiz">
+  <h2>Confira o que aprendeu</h2>
+  <details class="quiz"><summary>Reescreva <code>[h.term for h in hits if h.in_title]</code> com um laço comum.</summary><pre><code class="raw">termos = []
+for h in hits:
+    if h.in_title:
+        termos.append(h.term)</code></pre></details>
+  <details class="quiz"><summary>Qual a diferença entre <code>sum([1 for t in tokens])</code> e <code>sum(1 for t in tokens)</code>?</summary><p>O resultado é o mesmo. A primeira monta uma lista inteira na memória antes de somar; a segunda soma conforme os itens são produzidos.</p></details>
+  <details class="quiz"><summary>Como ordenar candidatos por pontuação decrescente e, em empate, pelo mais recente primeiro?</summary><p><code>key=lambda c: (-c[1].score, -c[0].created_at.timestamp())</code>. Datas não aceitam o sinal de menos, mas o número de segundos (<code>timestamp()</code>) aceita.</p></details>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

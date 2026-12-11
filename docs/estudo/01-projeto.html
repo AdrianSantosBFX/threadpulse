@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1. O projeto como pacote · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="Módulos, pacotes, __init__.py, __main__.py, pyproject.toml, layout src/ e imports no ThreadPulse.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="01-projeto.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 1 · Capítulo 1</div>
+  <h1>O projeto como pacote Python</h1>
+  <p class="lead">Antes de ler qualquer linha de lógica, vale entender como o Python encontra o código do bot e como o comando <code>threadpulse</code> passa a existir no seu terminal.</p>
+  <div class="meta"><span>básico</span><span>~ 40 min</span></div>
+</header>
+<div class="goals"><b>Ao terminar, você vai saber:</b><ul>
+  <li>a diferença entre módulo e pacote;</li>
+  <li>para que servem <code>__init__.py</code> e <code>__main__.py</code>;</li>
+  <li>o que o <code>pyproject.toml</code> faz e por que o código mora em <code>src/</code>;</li>
+  <li>como funcionam os imports com <code>.</code> e <code>..</code>.</li>
+</ul></div>
+
+<section id="modulo">
+  <h2>Módulo: um arquivo .py</h2>
+  <p>Em Python, <b>todo arquivo <code>.py</code> é um módulo</b>. Quando você escreve <code>import json</code>, o Python procura um arquivo (ou pasta) chamado <code>json</code>, executa o que está nele uma vez e te entrega um objeto com tudo que foi definido lá dentro.</p>
+  <p>No ThreadPulse, cada módulo tem uma responsabilidade clara: <code>textutils.py</code> mexe com texto, <code>storage.py</code> com o banco, <code>http.py</code> com requisições. É mais fácil achar as coisas quando cada arquivo tem um assunto só.</p>
+  <div class="callout analogy"><span class="ico">📦</span><p>Pense no módulo como uma gaveta etiquetada. <code>from threadpulse.textutils import normalize</code> é “abra a gaveta <i>textutils</i> e pegue a ferramenta <i>normalize</i>”.</p></div>
+</section>
+
+<section id="pacote">
+  <h2>Pacote: uma pasta de módulos</h2>
+  <p>Uma pasta com um arquivo <code>__init__.py</code> dentro é um <b>pacote</b>. Pacotes podem ter subpacotes. O ThreadPulse tem um pacote principal e dois subpacotes:</p>
+<pre class="tree"><code><span class="dir">src/threadpulse/</span>          <span class="note">← pacote "threadpulse"</span>
+├── __init__.py
+├── __main__.py
+├── cli.py, config.py, …    <span class="note">← módulos</span>
+├── <span class="dir">collectors/</span>           <span class="note">← subpacote "threadpulse.collectors"</span>
+│   ├── __init__.py
+│   └── base.py, bluesky.py, reddit.py, replay.py
+└── <span class="dir">notifiers/</span>            <span class="note">← subpacote "threadpulse.notifiers"</span>
+    ├── __init__.py
+    └── base.py, console.py, discord.py</code></pre>
+  <p>Repare que os subpacotes agrupam coisas do <b>mesmo tipo</b>: todas as fontes de posts ficam em <code>collectors/</code>, todas as formas de avisar ficam em <code>notifiers/</code>. Quando você criar um coletor de Mastodon, já sabe onde ele mora.</p>
+</section>
+
+<section id="init">
+  <h2><code>__init__.py</code>: a porta do pacote</h2>
+  <p>O <code>__init__.py</code> roda na primeira vez que alguém importa o pacote. Ele pode ficar vazio, mas costuma ter duas funções:</p>
+  <h3>1. Guardar informações do pacote</h3>
+<pre><code class="py">
+"""ThreadPulse — radar de intenção para redes sociais, com alertas no Discord."""
+
+__version__ = "0.1.0"
+</code></pre>
+  <a class="where" href="codigo.html?f=__init__.py">__init__.py</a>
+  <h3>2. Escolher o que o pacote “oferece” para fora</h3>
+  <p>O <code>collectors/__init__.py</code> importa as classes dos arquivos internos e as lista em <code>__all__</code>:</p>
+<pre><code class="py">
+from .base import CollectResult, Collector, SettingsError
+from .bluesky import BlueskyCollector
+from .reddit import RedditCollector
+from .replay import ReplayCollector
+
+__all__ = ["REGISTRY", "BlueskyCollector", "CollectResult", ...]
+</code></pre>
+  <a class="where" href="codigo.html?f=collectors/__init__.py">collectors/__init__.py</a>
+  <p>Graças a isso, o resto do código escreve <code>from .collectors import BlueskyCollector</code>, sem precisar saber que a classe está no arquivo <code>bluesky.py</code>. Se um dia ela mudar de arquivo, só o <code>__init__.py</code> muda.</p>
+</section>
+
+<section id="main">
+  <h2>Como o comando <code>threadpulse</code> nasce</h2>
+  <p>Existem dois jeitos de rodar o bot, e os dois acabam na mesma função <code>main()</code> do <code>cli.py</code>.</p>
+  <h3>Jeito 1: <code>python -m threadpulse</code></h3>
+  <p>O <code>-m</code> manda o Python procurar o pacote e executar o <code>__main__.py</code> de dentro dele:</p>
+<pre><code class="py">
+from .cli import main
+
+raise SystemExit(main())
+</code></pre>
+  <a class="where" href="codigo.html?f=__main__.py">__main__.py</a>
+  <p><code>main()</code> devolve um número e <code>SystemExit</code> encerra o programa com esse número como código de saída. Zero é sucesso; qualquer outro é falha. O GitHub Actions marca a execução em vermelho quando o código não é zero.</p>
+  <h3>Jeito 2: o comando <code>threadpulse</code></h3>
+  <p>No <code>pyproject.toml</code> há esta seção:</p>
+<pre><code class="raw">[project.scripts]
+threadpulse = "threadpulse.cli:main"</code></pre>
+  <p>Ela diz ao <code>pip</code>: “ao instalar, crie um programa chamado <code>threadpulse</code> que chama a função <code>main</code> do módulo <code>threadpulse.cli</code>”. No Windows, o pip cria um <code>threadpulse.exe</code> dentro de <code>.venv\Scripts\</code>; é ele que o Agendador de Tarefas executa.</p>
+</section>
+
+<section id="pyproject">
+  <h2><code>pyproject.toml</code>: a ficha do projeto</h2>
+  <p>É o arquivo padrão para descrever um projeto Python. Os pedaços mais importantes:</p>
+<pre><code class="raw">[project]
+name = "threadpulse"
+version = "0.1.0"
+requires-python = "&gt;=3.10"
+dependencies = [
+    "requests&gt;=2.31",
+    "PyYAML&gt;=6.0",
+    "python-dotenv&gt;=1.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest&gt;=8"]</code></pre>
+  <ul>
+    <li><code>requires-python</code>: o projeto usa recursos do Python 3.10, como <code>str | None</code> em anotações.</li>
+    <li><code>dependencies</code>: só três pacotes de terceiros. O resto (SQLite, regex, datas, JSON, XML) vem com o Python.</li>
+    <li><code>dev</code>: dependências só para quem desenvolve. <code>pip install -e ".[dev]"</code> instala o projeto <b>e</b> o pytest.</li>
+  </ul>
+  <div class="callout"><span class="ico">✏️</span><p>O <code>-e</code> significa <b>editável</b>: em vez de copiar o código para dentro do ambiente virtual, o pip aponta para a sua pasta. Você edita um arquivo e a mudança vale na hora, sem reinstalar.</p></div>
+</section>
+
+<section id="src">
+  <h2>Por que o código fica em <code>src/</code>?</h2>
+  <p>Seria possível deixar a pasta <code>threadpulse/</code> na raiz do repositório. O layout <code>src/</code> é uma escolha de projeto com uma vantagem prática: na raiz, o Python conseguiria importar o pacote <b>mesmo sem ele estar instalado</b>, porque a pasta atual entra na busca de módulos. Os testes passariam no seu PC e poderiam quebrar na instalação real.</p>
+  <p>Com <code>src/</code>, o único jeito de importar <code>threadpulse</code> é instalando. Os testes testam exatamente o que o usuário vai receber.</p>
+</section>
+
+<section id="imports">
+  <h2>Imports absolutos e relativos</h2>
+  <div class="compare">
+    <div><b>Absoluto: o caminho completo</b>
+<pre><code class="py">
+from threadpulse.models import Post
+</code></pre></div>
+    <div><b>Relativo: a partir de onde estou</b>
+<pre><code class="py">
+from .models import Post      # mesmo pacote
+from ..models import Post     # um nível acima
+</code></pre></div>
+  </div>
+  <p>Dentro do pacote, o ThreadPulse sempre usa imports relativos. O coletor do Bluesky, que está em <code>threadpulse/collectors/</code>, sobe um nível com <code>..</code> para chegar ao <code>http.py</code>:</p>
+<pre><code class="py">
+from ..http import AuthError, BlockedError, HttpClient, HttpError
+from ..models import Post
+from .base import CollectResult, Collector
+</code></pre>
+  <a class="where" href="codigo.html?f=collectors/bluesky.py&amp;q=from ..http">collectors/bluesky.py</a>
+  <p>Os testes ficam fora do pacote, então usam imports absolutos: <code>from threadpulse.matching import compile_term</code>.</p>
+
+  <h3>O problema do import circular</h3>
+  <p>Se o módulo A importa B e B importa A, o Python pode tentar usar algo de A antes de A terminar de carregar. O projeto tem exatamente esse risco: <code>config.py</code> importa <code>collectors</code>, e os coletores precisam do tipo <code>InstanceConfig</code>, que fica em <code>config.py</code>. A saída está no <a href="02-tipos.html#type-checking">capítulo 2</a>.</p>
+</section>
+
+<section id="ordem">
+  <h2>Ordem dos imports</h2>
+  <p>Todo arquivo do projeto organiza os imports em três blocos, separados por linha em branco: biblioteca padrão, pacotes de terceiros e módulos do próprio projeto. É uma convenção (PEP 8) que ajuda a ver de relance do que o arquivo depende.</p>
+<pre><code class="py">
+import logging                # 1. biblioteca padrão
+import random
+from urllib.parse import urlsplit
+
+import requests               # 2. terceiros
+
+from . import __version__     # 3. do projeto
+</code></pre>
+  <a class="where" href="codigo.html?f=http.py&amp;q=import logging">http.py</a>
+</section>
+
+<section id="quiz">
+  <h2>Confira o que aprendeu</h2>
+  <details class="quiz"><summary>Se você apagar o <code>notifiers/__init__.py</code>, o que acontece?</summary><p>A pasta deixa de ser um pacote “normal”. Em Python moderno ela ainda pode ser importada como <i>namespace package</i>, mas o <code>from .notifiers import ConsoleNotifier</code> do <code>cli.py</code> quebra, porque era o <code>__init__.py</code> que trazia <code>ConsoleNotifier</code> para o nível do pacote.</p></details>
+  <details class="quiz"><summary>Por que <code>__main__.py</code> usa <code>raise SystemExit(main())</code> em vez de só <code>main()</code>?</summary><p>Para o número devolvido por <code>main()</code> virar o código de saída do processo. Só chamando <code>main()</code>, o código de saída seria sempre 0, e o Actions nunca saberia que algo falhou.</p></details>
+  <details class="quiz"><summary>Dentro de <code>notifiers/discord.py</code>, como importar <code>truncate</code> do <code>textutils.py</code>?</summary><p><code>from ..textutils import truncate</code>. Dois pontos porque <code>textutils.py</code> está um nível acima de <code>notifiers/</code>.</p></details>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

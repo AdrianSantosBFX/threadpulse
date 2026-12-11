@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>6. Exceções · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="try/except, hierarquias de exceções próprias, raise from e a escolha entre falhar rápido e falhar suavemente no ThreadPulse.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="06-erros.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 1 · Capítulo 6</div>
+  <h1>Exceções</h1>
+  <p class="lead">Um bot que conversa com a internet vai encontrar erros o tempo todo: API fora do ar, token expirado, config com erro de digitação. O que separa um programa amador de um robusto é decidir, para cada erro, <b>o que fazer</b> com ele.</p>
+  <div class="meta"><span>intermediário</span><span>~ 50 min</span></div>
+</header>
+<div class="goals"><b>Ao terminar, você vai saber:</b><ul>
+  <li>a ordem certa dos <code>except</code>;</li>
+  <li>criar suas próprias exceções e organizá-las em família;</li>
+  <li>para que serve <code>raise … from</code>;</li>
+  <li>quando parar tudo e quando seguir em frente.</li>
+</ul></div>
+
+<section id="try">
+  <h2><code>try</code> / <code>except</code></h2>
+<pre><code class="py">
+try:
+    parsed = datetime.fromisoformat(raw)
+except ValueError:
+    return None
+</code></pre>
+  <a class="where" href="codigo.html?f=textutils.py&amp;q=def parse_iso">textutils.py</a>
+  <p>O código “arriscado” vai no <code>try</code>. Se ele levantar um <code>ValueError</code>, o <code>except</code> correspondente roda. Outros erros passam direto e sobem para quem chamou.</p>
+  <h3>A ordem dos <code>except</code> importa</h3>
+  <p>O Python testa os <code>except</code> de cima para baixo e usa o <b>primeiro</b> que servir. Como <code>BlockedError</code> é um tipo de <code>HttpError</code>, o mais específico tem que vir antes:</p>
+<pre><code class="py">
+except (BlockedError, AuthError, NetworkError, RateLimitedError) as exc:   # específicos
+    ...
+except HttpError as exc:                                                    # genérico
+    ...
+</code></pre>
+  <p>Se a ordem fosse invertida, o <code>except HttpError</code> pegaria tudo e o tratamento especial do 403 nunca rodaria.</p>
+  <p>O <code>as exc</code> dá nome ao erro capturado, para ler a mensagem ou atributos como <code>exc.status</code>.</p>
+</section>
+
+<section id="propria">
+  <h2>Exceções próprias</h2>
+  <p>Criar uma exceção é só criar uma classe que herda de <code>Exception</code> (ou de outra exceção). O bot tem várias, cada uma com um papel:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Exceção</th><th>Herda de</th><th>Significa</th></tr></thead>
+    <tbody>
+      <tr><td><code>ConfigError</code></td><td><code>Exception</code></td><td>config inválida; o programa sai com código 1</td></tr>
+      <tr><td><code>TermSyntaxError</code></td><td><code>ValueError</code></td><td>um termo de palavra-chave mal escrito</td></tr>
+      <tr><td><code>SettingsError</code></td><td><code>ValueError</code></td><td>config de uma fonte inválida</td></tr>
+      <tr><td><code>HttpError</code> e filhas</td><td><code>Exception</code></td><td>falha numa requisição, por tipo</td></tr>
+      <tr><td><code>NotifierDisabled</code></td><td><code>Exception</code></td><td>não dá para avisar nesta instância (webhook apagado)</td></tr>
+    </tbody>
+  </table></div>
+  <h3>A família HTTP</h3>
+<pre><code class="py">
+class HttpError(Exception):
+    def __init__(self, message, status=None, url=None, body=""):
+        super().__init__(message)
+        self.status = status
+        self.url = url
+        self.body = body
+
+class BlockedError(HttpError):
+    """403 — acesso negado (IP bloqueado, endpoint fechado, falta de login...)."""
+
+class AuthError(HttpError):
+    """401 — credencial ausente, inválida ou expirada."""
+</code></pre>
+  <a class="where" href="codigo.html?f=http.py&amp;q=class HttpError">http.py</a>
+  <p>As filhas não têm código: só a docstring. Elas existem para quem captura poder <b>escolher</b>. O coletor do Bluesky para tudo num <code>BlockedError</code>; o do Reddit trata <code>NotFoundError</code> de um jeito e <code>BlockedError</code> de outro. Todos guardam <code>status</code>, <code>url</code> e o começo da resposta (<code>body</code>), úteis para mensagens e decisões (o Bluesky procura <code>"ExpiredToken"</code> no <code>body</code>).</p>
+</section>
+
+<section id="raise-from">
+  <h2>Traduzir erros com <code>raise … from</code></h2>
+  <p>Um erro de baixo nível muitas vezes não faz sentido para quem está em cima. O <code>config.py</code> recebe um <code>TermSyntaxError</code> do motor de regras e o transforma em <code>ConfigError</code>, acrescentando <b>onde</b> o problema está:</p>
+<pre><code class="py">
+try:
+    terms.append(Term.parse(raw, v.number(weight, item_where, 0), max_gap))
+except TermSyntaxError as exc:
+    raise ConfigError(f"{item_where}: {exc}") from exc
+</code></pre>
+  <a class="where" href="codigo.html?f=config.py&amp;q=except TermSyntaxError">config.py</a>
+  <p>A mensagem final fica assim: <code>instances[0].rules.intent_keywords['... servidor']: uso inválido de '...' em '... servidor'</code>. O <code>from exc</code> guarda o erro original como causa: se você precisar depurar, o traceback mostra os dois.</p>
+  <p>O coletor do Bluesky faz a mesma coisa para dar uma instrução útil no lugar de um seco “HTTP 403”: ele relança o <code>BlockedError</code> com uma mensagem que diz para criar uma senha de app.</p>
+</section>
+
+<section id="fail-soft">
+  <h2>Falhar rápido ou falhar suavemente?</h2>
+  <p>Esta é a decisão mais importante do capítulo. O bot usa as duas estratégias, cada uma no seu lugar:</p>
+  <div class="compare">
+    <div class="card"><h4>Falhar rápido: configuração</h4><p>Config errada é erro de quem configurou. O <code>config.py</code> levanta <code>ConfigError</code> na primeira coisa errada, e o programa nem começa. Melhor parar com uma mensagem clara do que rodar pela metade.</p></div>
+    <div class="card"><h4>Falhar suavemente: coleta e envio</h4><p>Erro de rede é do mundo lá fora. Uma busca que falha não deve impedir as outras. O coletor anota o erro em <code>CollectResult.errors</code> e devolve o que conseguiu.</p></div>
+  </div>
+  <h3>Três níveis de falha suave</h3>
+  <ol>
+    <li><b>Uma busca:</b> erro HTTP genérico → anota e segue para a próxima busca.</li>
+    <li><b>Uma fonte inteira:</b> 403, credencial, rede ou limite de uso → a fonte se desliga nesta execução (<code>_disabled_reason</code>) para não martelar a API.</li>
+    <li><b>Um coletor com bug:</b> o pipeline envolve cada coletor num <code>try/except Exception</code>. Mesmo um erro inesperado não derruba as outras fontes.</li>
+  </ol>
+<pre><code class="py">
+try:
+    result = collector.collect(instance)
+except Exception as exc:  # um coletor com bug não derruba os outros
+    log.exception("[%s] coletor %s falhou", instance.id, name)
+    st.errors.append(f"{name}: {exc}")
+    continue
+</code></pre>
+  <a class="where" href="codigo.html?f=pipeline.py&amp;q=def _collect">pipeline.py</a>
+  <div class="callout pitfall"><span class="ico">⚠️</span><p><code>except Exception</code> genérico é perigoso, porque esconde bugs. Aqui ele é aceitável por três motivos: está numa fronteira bem definida (um coletor), registra o erro completo com <code>log.exception</code> e o erro vai para as estatísticas. Nunca use <code>except:</code> sozinho, que captura até o Ctrl+C.</p></div>
+
+  <h3>Temporário × definitivo</h3>
+  <p>Nos notificadores, a distinção é feita pelo retorno e pelo tipo:</p>
+  <ul>
+    <li><code>send</code> devolve <code>False</code>: falha temporária. O post não é gravado e volta na próxima execução.</li>
+    <li><code>send</code> levanta <code>NotifierDisabled</code>: falha definitiva (webhook apagado). O pipeline para de tentar naquela instância.</li>
+  </ul>
+</section>
+
+<section id="mensagens">
+  <h2>Mensagens de erro que ajudam</h2>
+  <p>Compare:</p>
+  <div class="compare">
+    <div><b>Ruim</b><pre><code class="raw">KeyError: 'terms'</code></pre></div>
+    <div><b>Como o bot faz</b><pre><code class="raw">instances[0].rules.must_match[0].terms: o grupo precisa de pelo menos um termo</code></pre></div>
+  </div>
+  <p>Uma boa mensagem diz <b>onde</b>, <b>o quê</b> e, se possível, <b>como resolver</b>: “use minúsculas, números, '-' ou '_' (ex.: pt-br)”. É por isso que cada validador do <code>config.py</code> recebe o parâmetro <code>where</code>.</p>
+</section>
+
+<section id="quiz">
+  <h2>Confira o que aprendeu</h2>
+  <details class="quiz"><summary>Por que o Bluesky dá <code>break</code> num 403, mas <code>continue</code> num erro 500?</summary><p>Um 403 indica bloqueio ou falta de login: vale para todas as buscas, então insistir só gastaria tempo e irritaria a API. Um 500 pode ser um problema momentâneo daquela busca específica; as outras podem funcionar.</p></details>
+  <details class="quiz"><summary>O que aconteceria se <code>_deliver</code> gravasse o post antes de enviar?</summary><p>Se o envio falhasse, o post já estaria marcado como visto e nunca seria reenviado. Gravar depois de confirmar garante que nada se perde (no pior caso, um alerta chega duas vezes).</p></details>
+  <details class="quiz"><summary>Por que <code>TermSyntaxError</code> herda de <code>ValueError</code>, e não de <code>Exception</code>?</summary><p>Porque é, de fato, um valor inválido. Herdar de <code>ValueError</code> deixa o código que já trata <code>ValueError</code> funcionando, e o nome próprio permite capturar só ele.</p></details>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

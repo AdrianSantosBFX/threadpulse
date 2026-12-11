@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>12. Testes · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="pytest, fixtures, conftest, objetos falsos, relógio fixo, parametrize, tmp_path e CI com matriz de versões no ThreadPulse.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="12-testes.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 4 · Capítulo 12</div>
+  <h1>Testes</h1>
+  <p class="lead">O ThreadPulse fala com Bluesky, Reddit e Discord, mas sua suíte de testes não acessa a internet nenhuma vez. Este capítulo mostra como isso é possível, e por que todo o design dos capítulos anteriores (injeção de dependência, contratos, funções puras) foi o que tornou os testes fáceis.</p>
+  <div class="meta"><span>intermediário</span><span>~ 60 min</span></div>
+</header>
+<div class="goals"><b>Ao terminar, você vai saber:</b><ul>
+  <li>escrever e rodar testes com pytest;</li>
+  <li>usar fixtures e o <code>conftest.py</code>;</li>
+  <li>criar objetos falsos para substituir rede e relógio;</li>
+  <li>testar um fluxo inteiro de ponta a ponta sem efeitos colaterais.</li>
+</ul></div>
+
+<section id="pytest">
+  <h2>O básico do pytest</h2>
+  <p>Um teste é uma função cujo nome começa com <code>test_</code>, dentro de um arquivo <code>test_*.py</code>. Dentro dela, <code>assert</code> verifica o que deveria ser verdade:</p>
+<pre><code class="py">
+def test_whole_word_only(self):
+    assert search("site", "quero um site novo")
+    assert not search("site", "meu website caiu")
+    assert not search("site", "parasite")
+</code></pre>
+  <p>Repare como esse teste é também <b>documentação</b>: só de ler, você sabe exatamente o que “palavra inteira” significa no projeto.</p>
+<pre><code class="raw">pytest                                  # todos os testes
+pytest tests/test_matching.py           # um arquivo
+pytest -k gap                           # só testes com "gap" no nome
+pytest -x                               # para no primeiro que falhar</code></pre>
+  <p>O <code>pyproject.toml</code> já configura o pytest: <code>testpaths = ["tests"]</code> e <code>pythonpath = ["src"]</code>.</p>
+</section>
+
+<section id="fixtures">
+  <h2>Fixtures e <code>conftest.py</code></h2>
+  <p>Uma <b>fixture</b> é uma função que prepara algo que vários testes usam. O teste a pede pelo nome, como parâmetro, e o pytest entrega pronta:</p>
+<pre><code class="py">
+# tests/conftest.py
+@pytest.fixture
+def sleeps() -&gt; list[float]:
+    return []
+
+@pytest.fixture
+def http(fake_session, sleeps):
+    return HttpClient(HttpSettings(max_retries=2, backoff_base_seconds=0.01), fake_session, sleep=sleeps.append)
+</code></pre>
+  <p>Fixtures podem depender de outras: <code>http</code> pede <code>fake_session</code> e <code>sleeps</code>. O arquivo <code>conftest.py</code> é carregado automaticamente pelo pytest, e suas fixtures valem para todos os testes da pasta.</p>
+  <p>O pytest também oferece fixtures prontas. A mais usada no projeto é <code>tmp_path</code>: uma pasta temporária nova para cada teste, apagada depois. É onde o teste do pipeline cria o banco SQLite.</p>
+</section>
+
+<section id="fakes">
+  <h2>Objetos falsos no lugar do mundo real</h2>
+  <h3><code>FakeSession</code>: a internet de mentira</h3>
+<pre><code class="py">
+class FakeSession:
+    """Sessão falsa: devolve respostas em fila e registra as chamadas."""
+
+    def __init__(self, responses=None):
+        self.queue = deque(responses or [])
+        self.calls = []
+        self.headers = {}
+
+    def request(self, method, url, params=None, json=None, headers=None, timeout=None):
+        self.calls.append({"method": method, "url": url, "params": params, ...})
+        if not self.queue:
+            raise AssertionError(f"chamada inesperada: {method} {url}")
+        item = self.queue.popleft()
+        if isinstance(item, Exception):
+            raise item
+        return item
+</code></pre>
+  <p>Ela tem o mesmo método <code>request</code> que uma <code>requests.Session</code>. Como o <code>HttpClient</code> recebe a sessão pelo construtor, aceita a falsa sem perceber. Cada teste enfileira as respostas que quer simular:</p>
+<pre><code class="py">
+def test_retry_after_on_429(sleeps):
+    session = FakeSession([make_response(429, headers={"Retry-After": "3"}),
+                           make_response(200, {"ok": True})])
+    assert client(session, sleeps).get_json(URL) == {"ok": True}
+    assert 3.0 in sleeps
+</code></pre>
+  <p>Lê-se: “a primeira chamada recebe 429 pedindo 3 segundos; a segunda, sucesso. Verifique que o resultado veio certo e que o cliente <i>teria</i> esperado 3 segundos”. O teste roda instantaneamente.</p>
+
+  <h3>Coletor e notificador falsos</h3>
+<pre><code class="py">
+class StaticCollector(Collector):
+    name = "bluesky"
+    def __init__(self, posts, errors=None):
+        self.posts = posts
+        self.errors = errors or []
+        self.settings = {"enabled": True}
+    def collect(self, instance):
+        return CollectResult(list(self.posts), list(self.errors))
+
+class RecordingNotifier(Notifier):
+    def __init__(self, outcomes=None):
+        self.outcomes = list(outcomes or [])
+        self.sent = []
+    def send(self, alert):
+        outcome = self.outcomes.pop(0) if self.outcomes else True
+        if isinstance(outcome, Exception):
+            raise outcome
+        if outcome:
+            self.sent.append(alert)
+        return outcome
+</code></pre>
+  <p>O <code>RecordingNotifier</code> é programável: <code>RecordingNotifier([False, True])</code> falha no primeiro envio e acerta no segundo. Com ele dá para testar a regra mais importante do pipeline:</p>
+<pre><code class="py">
+def test_failed_delivery_is_retried_next_run(tmp_path):
+    notifier = RecordingNotifier([False, True])
+    pipe, store = make_pipeline(tmp_path, [make_post(GOOD, post_id="x")], notifier)
+    assert pipe.run().instances["pt-br"].failed == 1
+    assert not store.is_seen("pt-br", "test:x")       # não gravou
+    assert pipe.run().instances["pt-br"].sent == 1    # tentou de novo e foi
+</code></pre>
+  <div class="callout"><span class="ico">🧪</span><p>Esses objetos são chamados de <b>fakes</b>: implementações simples e funcionais de um contrato. São diferentes de <i>mocks</i> automáticos, que registram chamadas mas não têm lógica. Fakes deixam o teste mais legível e menos preso aos detalhes internos.</p></div>
+</section>
+
+<section id="relogio">
+  <h2>Congelando o tempo</h2>
+<pre><code class="py">
+NOW = datetime(2026, 12, 3, 20, 0, tzinfo=timezone.utc)
+
+def make_post(body="", title="", *, post_id="p1", age_minutes=30, now=NOW, **kwargs):
+    return Post(id=f"test:{post_id}", ..., created_at=now - timedelta(minutes=age_minutes), **kwargs)
+</code></pre>
+  <p>Todo teste usa o mesmo “agora”. Um post com <code>age_minutes=24 * 60</code> é sempre velho, não importa o dia em que o teste roda. O pipeline do teste recebe <code>clock=lambda: NOW</code>. Sem isso, testes que dependem de idade falhariam de forma aleatória.</p>
+</section>
+
+<section id="parametrize">
+  <h2>Um teste, vários casos</h2>
+<pre><code class="py">
+@pytest.mark.parametrize("bad", ["", "   ", "... servidor", "re:("])
+def test_invalid(self, bad):
+    with pytest.raises(TermSyntaxError):
+        compile_term(bad)
+</code></pre>
+  <p><code>parametrize</code> roda o mesmo teste uma vez para cada valor. <code>pytest.raises</code> verifica que o código <b>levanta</b> o erro esperado; se não levantar, o teste falha.</p>
+</section>
+
+<section id="ponta">
+  <h2>Testes de ponta a ponta</h2>
+  <p>O teste <code>test_sends_relevant_and_records</code> monta o pipeline inteiro (config de verdade, motor de verdade, SQLite de verdade num arquivo temporário) e só troca as bordas por fakes. Ele verifica numa tacada só: deduplicação, descarte por lista negativa, post velho não gravado e nenhum reenvio na segunda execução.</p>
+<pre><code class="py">
+assert (st.fetched, st.new, st.matched, st.sent) == (3, 3, 1, 1)
+</code></pre>
+  <p>Comparar uma tupla com vários contadores de uma vez deixa claro o cenário esperado e mostra todos os valores na mensagem de falha.</p>
+</section>
+
+<section id="ci">
+  <h2>Integração contínua</h2>
+<pre><code class="raw">strategy:
+  matrix:
+    python-version: ["3.10", "3.12", "3.13"]
+steps:
+  - run: pip install -e ".[dev]"
+  - run: pytest
+  - name: Demo offline (replay)
+    run: threadpulse run --dry-run --replay examples/sample_posts.json</code></pre>
+  <p>A cada push, o GitHub roda os testes em três versões do Python ao mesmo tempo. A versão mínima (3.10) pega uso acidental de recursos novos; a mais recente pega descontinuações. O último passo executa o programa de verdade, de ponta a ponta, como um usuário faria.</p>
+</section>
+
+<section id="o-que-testar">
+  <h2>O que testar primeiro?</h2>
+  <ol>
+    <li><b>O miolo puro</b> (<code>compile_term</code>, <code>evaluate</code>, <code>normalize</code>): barato de testar e onde moram as regras de negócio.</li>
+    <li><b>As garantias</b> (não reenviar, tentar de novo após falha, parar no 403): são as promessas do sistema.</li>
+    <li><b>Os formatos de fora</b> (JSON do Bluesky, RSS do Reddit): com fixtures copiadas de respostas reais, em <code>tests/fixtures/</code>.</li>
+  </ol>
+</section>
+
+<section id="quiz">
+  <h2>Confira o que aprendeu</h2>
+  <details class="quiz"><summary>Por que a <code>FakeSession</code> levanta erro quando a fila acaba?</summary><p>Para pegar chamadas inesperadas. Se o código fizer uma requisição a mais do que o teste previu (um retry indevido, por exemplo), o teste falha com uma mensagem clara em vez de passar escondendo o problema.</p></details>
+  <details class="quiz"><summary>O que aconteceria com os testes se o <code>HttpClient</code> chamasse <code>time.sleep</code> diretamente?</summary><p>Os testes de retry esperariam de verdade (segundos cada um), a suíte ficaria lenta e não daria para verificar quanto tempo o cliente esperou.</p></details>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

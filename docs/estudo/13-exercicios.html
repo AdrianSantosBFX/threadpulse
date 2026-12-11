@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>13. Exercícios e desafios · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="Exercícios graduais sobre o ThreadPulse: do Python interativo a escrever um coletor novo com testes.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="13-exercicios.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 4 · Capítulo 13</div>
+  <h1>Exercícios e desafios</h1>
+  <p class="lead">Ler código ensina a reconhecer; mexer nele ensina a fazer. Os exercícios vão do aquecimento no Python interativo até um coletor novo, com testes, pronto para virar pull request. Cada um tem dicas e, nos primeiros, uma solução para conferir.</p>
+  <div class="meta"><span>todos os níveis</span><span>de 10 min a um fim de semana</span></div>
+</header>
+<div class="callout"><span class="ico">🌱</span><p>Antes de mexer no código, crie uma branch: <code>git switch -c estudo/exercicios</code>. Assim você pode experimentar à vontade e voltar ao <code>main</code> quando quiser. Rode <code>pytest</code> depois de cada mudança.</p></div>
+
+<section id="nivel-1">
+  <h2>Nível 1 · Aquecimento (Python interativo)</h2>
+
+  <h3>1.1 Normalizar à mão</h3>
+  <p>Sem rodar, escreva o que <code>normalize("  Vídeo-Aula  DE   Programação ")</code> devolve. Depois confira no Python.</p>
+  <details class="quiz"><summary>Solução</summary><p><code>'video-aula de programacao'</code>. O hífen continua (só travessões longos são trocados), os acentos somem e os espaços repetidos viram um.</p></details>
+
+  <h3>1.2 Testar termos</h3>
+  <p>Usando <code>compile_term</code>, descubra quais destes textos casam com o termo <code>link ... bio</code>, com <code>max_gap=3</code>: “link na bio”, “link na minha bio”, “link que eu coloco na bio”, “linkbio”.</p>
+<pre><code class="py">
+from threadpulse.matching import compile_term
+from threadpulse.textutils import normalize
+p = compile_term("link ... bio", 3)
+p.search(normalize("link na minha bio"))
+</code></pre>
+  <details class="quiz"><summary>Solução</summary><p>Casam só os dois primeiros (1 e 2 palavras no meio). “link que eu coloco na bio” tem 4 palavras no meio, uma a mais que o limite. “linkbio” não casa porque falta separador entre as partes.</p></details>
+
+  <h3>1.3 Criar um Post</h3>
+  <p>Crie um <code>Post</code> só com os campos obrigatórios e veja o <code>display_title</code>. Depois tente mudar o título e leia a mensagem de erro.</p>
+  <details class="quiz"><summary>Dica</summary><p>Os campos obrigatórios são <code>id</code>, <code>source</code>, <code>origin</code>, <code>title</code>, <code>body</code>, <code>url</code> e <code>created_at</code>. Para a data, <code>datetime.now(timezone.utc)</code>.</p></details>
+</section>
+
+<section id="nivel-2">
+  <h2>Nível 2 · Leitura de código</h2>
+  <p>Responda olhando o <a href="codigo.html">leitor</a>. O objetivo é praticar navegar num código que você não escreveu.</p>
+  <ol>
+    <li>Quantas requisições HTTP, no máximo, o <code>HttpClient</code> faz para uma única chamada a <code>get_json</code> com a configuração do projeto?</li>
+    <li>Um post foi descartado pela instância EN. Ele pode virar alerta na PT-BR na mesma execução? O que no banco permite isso?</li>
+    <li>Se o webhook do Discord for apagado no meio da execução, o que acontece com os alertas que ainda faltavam?</li>
+    <li>Onde exatamente a pasta <code>data/</code> é criada? Ela é criada no <code>--dry-run</code>?</li>
+  </ol>
+  <details class="quiz"><summary>Respostas</summary><ol>
+    <li>4: uma inicial mais <code>max_retries: 3</code> tentativas extras.</li>
+    <li>Sim. A chave primária é <code>(instance_id, post_id)</code>: cada instância tem seu próprio registro.</li>
+    <li>O <code>_post</code> levanta <code>NotifierDisabled</code>; o <code>_deliver</code> conta os restantes como falha e para. Como não foram gravados, voltam na próxima execução, se o webhook for corrigido.</li>
+    <li>No <code>Store.__init__</code>, com <code>mkdir(parents=True, exist_ok=True)</code>. No dry-run, se o banco não existe, usa <code>:memory:</code> e não cria a pasta.</li>
+  </ol></details>
+</section>
+
+<section id="nivel-3">
+  <h2>Nível 3 · Pequenas mudanças</h2>
+
+  <h3>3.1 Um comando <code>version</code> mais completo</h3>
+  <p>Faça <code>threadpulse --version</code> mostrar também a versão do Python. Onde se muda isso? (Uma linha.)</p>
+  <details class="quiz"><summary>Dica</summary><p><code>build_parser</code> no <code>cli.py</code>, no <code>version=…</code>. O módulo <code>platform</code> tem <code>python_version()</code>.</p></details>
+
+  <h3>3.2 Nova faixa de relevância</h3>
+  <p>Crie a faixa “🚀 urgente” para posts com score ≥ 3× o mínimo. Você vai mexer em <code>MatchResult.tier</code>, em <code>TIER_EMOJI</code> e nos rótulos do <code>i18n.py</code>. Escreva um teste que crie um post com pontuação alta e verifique a faixa.</p>
+  <details class="quiz"><summary>Dica</summary><p>A ordem dos <code>if</code> em <code>tier</code> importa: teste do maior para o menor. Não esqueça do rótulo em <b>inglês</b> também, senão a instância EN quebra com <code>KeyError</code>.</p></details>
+
+  <h3>3.3 Avisar sobre termos que nunca casam</h3>
+  <p>Faça o <code>check-config</code> avisar quando um termo de <code>intent_keywords</code> é igual a um termo de <code>negative_keywords</code> (ele nunca levaria a um alerta).</p>
+  <details class="quiz"><summary>Dica</summary><p>Compare os conjuntos <code>{t.raw for t in r.intent}</code> e <code>{t.raw for t in r.negatives}</code> com <code>&amp;</code>. Lembre-se de comparar a versão normalizada.</p></details>
+</section>
+
+<section id="nivel-4">
+  <h2>Nível 4 · Melhorias de design</h2>
+
+  <h3>4.1 Consertar o <code>ReplayCollector</code></h3>
+  <p>Faça o <code>ReplayCollector</code> chamar <code>super().__init__</code> em vez de definir atributos na mão. Que valores fazem sentido para <code>http</code> e <code>settings</code>? Os testes continuam passando?</p>
+
+  <h3>4.2 Uma porta para o armazenamento</h3>
+  <p>Crie em <code>storage.py</code> uma classe abstrata <code>PostStore</code> com os métodos que o <code>Pipeline</code> usa. Faça o <code>Store</code> herdar dela e mude a anotação do pipeline para <code>PostStore</code>. Depois escreva um <code>MemoryStore</code> (com um <code>dict</code>) e use-o num teste do pipeline, sem SQLite.</p>
+  <details class="quiz"><summary>Dica</summary><p>Liste os métodos procurando <code>self.store.</code> no <code>pipeline.py</code>: <code>is_seen</code>, <code>record</code>, <code>prune</code>, <code>record_run</code>.</p></details>
+
+  <h3>4.3 Medir o tempo de cada fonte</h3>
+  <p>Adicione ao <code>InstanceStats</code> quanto tempo cada coletor levou, e mostre no resumo do log. Use <code>time.monotonic()</code>. Pense: o relógio deveria ser injetável aqui também? Por quê?</p>
+</section>
+
+<section id="nivel-5">
+  <h2>Nível 5 · Projeto: um coletor do Mastodon</h2>
+  <p>O roadmap pede um coletor Mastodon. É o exercício que junta tudo da trilha.</p>
+  <ol class="steps">
+    <li><b>Estude a API</b>
+      <p>A timeline de hashtag é pública na maioria das instâncias: <code>GET https://&lt;instância&gt;/api/v1/timelines/tag/&lt;hashtag&gt;?limit=40</code>. Ela devolve uma lista de <i>statuses</i> com <code>id</code>, <code>url</code>, <code>created_at</code>, <code>content</code> (HTML), <code>account.acct</code>, <code>language</code>, <code>sensitive</code>, <code>in_reply_to_id</code> e contadores.</p></li>
+    <li><b>Grave uma resposta real como fixture</b>
+      <p>Salve um JSON de exemplo em <code>tests/fixtures/mastodon_tag.json</code>. O teste vai usá-lo no lugar da internet.</p></li>
+    <li><b>Escreva o teste primeiro</b>
+      <p>Siga o modelo dos testes do Bluesky em <code>test_collectors.py</code>: <code>FakeSession</code> com a fixture, chame <code>collect</code>, verifique os <code>Post</code>s.</p></li>
+    <li><b>Implemente <code>collectors/mastodon.py</code></b>
+      <p>Subclasse de <code>Collector</code> com <code>SETTINGS_DEFAULTS</code> (<code>instance_url</code>, <code>limit</code>, <code>request_interval_seconds</code>), <code>SOURCE_DEFAULTS</code> (<code>hashtags</code>), validações e <code>collect</code>. Use <code>html_to_text</code> no <code>content</code>; <code>is_reply</code> vem de <code>in_reply_to_id</code>; <code>nsfw</code>, de <code>sensitive</code>.</p></li>
+    <li><b>Trate as falhas como os outros coletores</b>
+      <p>403, rede e limite de uso param a fonte; outros erros pulam só aquela hashtag.</p></li>
+    <li><b>Registre e configure</b>
+      <p>Adicione ao <code>REGISTRY</code> e ao <code>config.yaml</code>. Rode <code>threadpulse check-config</code> e <code>threadpulse run --dry-run</code>.</p></li>
+  </ol>
+  <details class="quiz"><summary>Critérios de pronto</summary><ul>
+    <li>Nenhum arquivo fora de <code>collectors/</code>, testes e config precisou mudar.</li>
+    <li>Testes cobrem: parsing, reply descartado, erro 403 parando a fonte e erro numa hashtag sem afetar as outras.</li>
+    <li>O <code>id</code> de cada post é <code>mastodon:&lt;url&gt;</code> (único entre instâncias do Mastodon).</li>
+    <li><code>pytest</code> passa nas três versões do CI.</li>
+  </ul></details>
+  <div class="callout analogy"><span class="ico">🏁</span><p>Se o critério 1 se cumprir, você comprovou na prática o que a <a href="09-arquitetura.html">Parte 3</a> afirma: a arquitetura deixa uma fonte nova entrar sem tocar no resto. Esse é o tipo de evidência que vale mostrar num portfólio.</p></div>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

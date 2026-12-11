@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Como usar esta trilha · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="Trilha de estudo do ThreadPulse: Python, arquitetura e design aprendidos com o código de um bot real.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="index.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Trilha de estudo</div>
+  <h1>Aprender Python e arquitetura<br>lendo um bot de verdade</h1>
+  <p class="lead">Tutoriais costumam ensinar com exemplos de brinquedo. Aqui o exemplo é o ThreadPulse inteiro: cerca de 2.900 linhas de Python que coletam posts, aplicam regras, guardam estado num banco e mandam alertas para o Discord. Cada conceito aparece no lugar exato do código onde ele é usado.</p>
+  <div class="meta"><span>13 capítulos</span><span>19 arquivos comentados</span><span>~ 8 a 12 horas</span><span>do básico ao avançado</span></div>
+</header>
+
+<section id="como">
+  <h2>Como a trilha está organizada</h2>
+  <div class="track">
+    <a class="card" href="01-projeto.html"><span class="num">PARTE 1</span><h4>Python pelo bot</h4><p>Pacotes, tipos, funções, classes, laços, exceções, regex e a biblioteca padrão, sempre com trechos reais do projeto.</p></a>
+    <a class="card" href="codigo.html"><span class="num">PARTE 2</span><h4>Leitor de código comentado</h4><p>Os 19 arquivos do bot com uma explicação ao lado de cada trecho, na ordem certa de leitura.</p></a>
+    <a class="card" href="09-arquitetura.html"><span class="num">PARTE 3</span><h4>Arquitetura e design</h4><p>Como as peças se encaixam, os padrões de projeto usados e o porquê de cada decisão.</p></a>
+    <a class="card" href="12-testes.html"><span class="num">PARTE 4</span><h4>Qualidade e prática</h4><p>Como o projeto é testado sem internet, e exercícios para você mexer no código.</p></a>
+  </div>
+</section>
+
+<section id="caminhos">
+  <h2>Qual caminho seguir</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Se você…</th><th>Comece por</th></tr></thead>
+    <tbody>
+      <tr><td>está aprendendo Python</td><td>Parte 1 em ordem. A cada capítulo, abra no leitor os arquivos indicados nos links <span class="where" style="pointer-events:none">assim</span>.</td></tr>
+      <tr><td>já sabe Python e quer entender o bot</td><td><a href="codigo.html?f=models.py">Leitor de código</a>, do arquivo 01 ao 19, e depois a <a href="09-arquitetura.html">Parte 3</a>.</td></tr>
+      <tr><td>quer estudar arquitetura e design</td><td><a href="09-arquitetura.html">Parte 3</a>, voltando ao leitor sempre que um padrão for citado.</td></tr>
+      <tr><td>quer praticar</td><td><a href="13-exercicios.html">Exercícios</a>: vão do aquecimento a um coletor novo completo.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="ambiente">
+  <h2>Prepare o ambiente para experimentar</h2>
+  <p>Ler ajuda; experimentar fixa. Com o projeto instalado (veja <a href="../index.html#comecando">Começando</a>), abra o Python interativo na pasta do projeto, com o ambiente virtual ativado:</p>
+  <pre><code>python</code></pre>
+  <p>Agora você pode importar qualquer parte do bot e brincar com ela:</p>
+<pre><code class="py">
+&gt;&gt;&gt; from threadpulse.textutils import normalize
+&gt;&gt;&gt; normalize("Configuração do SERVIDOR")
+'configuracao do servidor'
+&gt;&gt;&gt; from threadpulse.matching import compile_term
+&gt;&gt;&gt; compile_term("stream*").pattern
+'(?&lt;!\\w)stream\\w*(?!\\w)'
+</code></pre>
+  <p>Ao longo da trilha, blocos como esse aparecem com o título <b>Experimente</b>. Digite-os em vez de copiar: errar a digitação e ver a mensagem de erro também ensina.</p>
+  <div class="callout"><span class="ico">🧭</span><p>O <code>&gt;&gt;&gt;</code> é o prompt do Python interativo. Você digita o que vem depois dele; a linha sem <code>&gt;&gt;&gt;</code> é a resposta. Para sair, <code>exit()</code>.</p></div>
+</section>
+
+<section id="mapa">
+  <h2>O bot em uma frase</h2>
+  <p>Antes de começar, guarde este resumo. Todo o resto da trilha detalha alguma parte dele:</p>
+  <div class="callout analogy"><span class="ico">🗺️</span><p>A <b>CLI</b> lê a <b>config</b> e monta as peças. O <b>pipeline</b> pede posts aos <b>coletores</b>, pula os que o <b>banco</b> já conhece, deixa o <b>motor de regras</b> decidir quais importam e entrega esses aos <b>notificadores</b>. Só depois que o Discord confirma, o post é gravado como avisado.</p></div>
+  <p>Os arquivos, na ordem em que vale a pena lê-los, estão no menu do <a href="codigo.html">leitor de código</a>.</p>
+</section>
+
+<section id="snapshot">
+  <h2>Sobre o código desta trilha</h2>
+  <p>O leitor mostra uma cópia do código guardada em <code>docs/estudo/fonte/</code>, de dezembro de 2026. Se o bot mudar, as explicações continuam no lugar certo enquanto os trechos comentados existirem. Para atualizar a cópia, copie de novo a pasta <code>src/threadpulse</code> para <code>docs/estudo/fonte/threadpulse</code>. Se alguma nota perder o trecho dela, o leitor mostra um aviso no topo do arquivo.</p>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

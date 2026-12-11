@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3. Funções · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="Parâmetros, valores padrão, keyword-only, **kwargs, funções como valores, closures e lambdas no ThreadPulse.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="03-funcoes.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 1 · Capítulo 3</div>
+  <h1>Funções</h1>
+  <p class="lead">Funções são o tijolo de qualquer programa. O ThreadPulse usa desde funções de uma linha até um truque mais avançado que é a chave dos testes: passar funções como se fossem dados.</p>
+  <div class="meta"><span>básico → intermediário</span><span>~ 50 min</span></div>
+</header>
+<div class="goals"><b>Ao terminar, você vai saber:</b><ul>
+  <li>declarar parâmetros com padrão, só por nome e variáveis (<code>**kwargs</code>);</li>
+  <li>por que <code>def f(x=[])</code> é uma armadilha;</li>
+  <li>usar funções como valores: guardar em dicionário, passar como argumento;</li>
+  <li>o que são closures e lambdas.</li>
+</ul></div>
+
+<section id="def">
+  <h2>Anatomia de uma função</h2>
+<pre><code class="py">
+def truncate(text: str, limit: int, ellipsis: str = "…") -&gt; str:
+    """Corta em ``limit`` caracteres, preferindo terminar numa palavra inteira."""
+    if limit &lt;= 0:
+        return ""
+    if len(text) &lt;= limit:
+        return text
+    cut = text[: max(limit - len(ellipsis), 0)]
+    ...
+</code></pre>
+  <a class="where" href="codigo.html?f=textutils.py&amp;q=def truncate">textutils.py</a>
+  <ul>
+    <li><code>def</code> + nome + parâmetros entre parênteses.</li>
+    <li><code>ellipsis: str = "…"</code> tem <b>valor padrão</b>: quem chama pode omitir.</li>
+    <li><code>-&gt; str</code> anuncia o tipo de retorno.</li>
+    <li>Os dois <code>return</code> no começo são <b>cláusulas de guarda</b>: tratam os casos simples logo e saem, deixando o caso principal sem indentação extra.</li>
+  </ul>
+</section>
+
+<section id="docstring">
+  <h2>Docstrings</h2>
+  <p>O texto entre três aspas logo abaixo do <code>def</code> é a docstring. Ela aparece no <code>help(truncate)</code> e no balão do editor. As do bot seguem uma regra útil: dizem <b>o que</b> a função garante, não como ela faz.</p>
+<pre><code class="py">
+def collect(self, instance):
+    """Busca posts recentes para uma instância. Nunca levanta por falha de rede:
+    devolve o que conseguiu e lista os erros em ``CollectResult.errors``."""
+</code></pre>
+  <p>Essa docstring é um <b>contrato</b>: o pipeline confia nela para não precisar de <code>try</code> em volta de cada coleta.</p>
+</section>
+
+<section id="padrao-mutavel">
+  <h2>A armadilha do padrão mutável</h2>
+  <p>O valor padrão de um parâmetro é criado <b>uma vez</b>, quando a função é definida, e não a cada chamada:</p>
+<pre><code class="py">
+def junta(item, lista=[]):        # ❌ a mesma lista para todas as chamadas
+    lista.append(item)
+    return lista
+
+&gt;&gt;&gt; junta(1)
+[1]
+&gt;&gt;&gt; junta(2)
+[1, 2]          # surpresa!
+</code></pre>
+  <p>O jeito certo é usar <code>None</code> e criar dentro. O bot faz exatamente isso:</p>
+<pre><code class="py">
+def __init__(self, responses: list | None = None) -&gt; None:
+    self.queue = deque(responses or [])
+</code></pre>
+  <p>Nas dataclasses, a solução é <code>field(default_factory=dict)</code>, que você verá no <a href="04-classes.html#default-factory">capítulo 4</a>.</p>
+</section>
+
+<section id="keyword-only">
+  <h2>Parâmetros só por nome (depois do <code>*</code>)</h2>
+<pre><code class="py">
+class HttpClient:
+    def __init__(
+        self,
+        settings: HttpSettings | None = None,
+        session: requests.Session | None = None,
+        *,
+        sleep: Callable[[float], None] = time.sleep,
+        monotonic: Callable[[], float] = time.monotonic,
+        wall_clock: Callable[[], float] = time.time,
+    ) -&gt; None:
+</code></pre>
+  <a class="where" href="codigo.html?f=http.py&amp;q=class HttpClient">http.py</a>
+  <p>Tudo depois do <code>*</code> só pode ser passado pelo nome: <code>HttpClient(settings, sleep=fake)</code>. <code>HttpClient(settings, session, fake)</code> dá erro. Isso evita confusão quando vários parâmetros têm o mesmo tipo (aqui, três funções de tempo) e deixa a chamada autoexplicativa.</p>
+</section>
+
+<section id="kwargs">
+  <h2><code>*args</code> e <code>**kwargs</code></h2>
+  <p><code>**kwargs</code> recolhe todos os argumentos nomeados extras num dicionário. É perfeito para funções que só repassam argumentos:</p>
+<pre><code class="py">
+def get_json(self, url: str, **kwargs: Any) -&gt; Any:
+    resp = self.request("GET", url, **kwargs)
+</code></pre>
+  <a class="where" href="codigo.html?f=http.py&amp;q=def get_json">http.py</a>
+  <p>Quem chama <code>get_json(url, params=…, headers=…)</code> tem <code>params</code> e <code>headers</code> repassados intactos para <code>request</code>. O <code>**</code> na chamada faz o caminho inverso: espalha o dicionário em argumentos nomeados.</p>
+  <p>O mesmo truque aparece em <code>_replace(rules, **changes)</code> no <code>config.py</code> e em <code>make_post(..., **kwargs)</code> nos testes.</p>
+</section>
+
+<section id="primeira-classe">
+  <h2>Funções são valores</h2>
+  <p>Em Python, uma função é um objeto como qualquer outro: pode ser guardada numa variável, num dicionário ou passada como argumento. Repare que <b>não há parênteses</b>: <code>time.sleep</code> é a função; <code>time.sleep(1)</code> é chamá-la.</p>
+  <h3>Guardar em dicionário: escolher o comando</h3>
+<pre><code class="py">
+handlers = {
+    "run": cmd_run,
+    "explain": cmd_explain,
+    "check-config": cmd_check_config,
+    "test-webhook": cmd_test_webhook,
+    "stats": cmd_stats,
+}
+return handlers[args.command](config, args)
+</code></pre>
+  <a class="where" href="codigo.html?f=cli.py&amp;q=handlers = {">cli.py</a>
+  <p><code>handlers["run"]</code> devolve a função <code>cmd_run</code>, e o <code>(config, args)</code> logo em seguida a chama. Cinco <code>if</code>s viraram uma linha.</p>
+
+  <h3>Passar como argumento: trocar o relógio</h3>
+  <p>O <code>HttpClient</code> recebe <code>sleep</code> como parâmetro. Em produção é <code>time.sleep</code>, que realmente espera. No teste:</p>
+<pre><code class="py">
+@pytest.fixture
+def http(fake_session, sleeps):
+    return HttpClient(HttpSettings(max_retries=2), fake_session, sleep=sleeps.append)
+</code></pre>
+  <p><code>sleeps.append</code> é o método <code>append</code> de uma lista. Quando o cliente “dorme 3 segundos”, na verdade só faz <code>sleeps.append(3)</code>. O teste confere a lista e roda em milissegundos. Essa ideia tem nome: <a href="10-padroes.html#di">injeção de dependência</a>.</p>
+</section>
+
+<section id="closure">
+  <h2>Funções dentro de funções e closures</h2>
+  <p>Uma função definida dentro de outra enxerga as variáveis de quem a criou, mesmo depois. Isso é uma <b>closure</b>:</p>
+<pre><code class="py">
+def cmd_run(config, args):
+    http = HttpClient(config.http)
+    console = ConsoleNotifier(snippet_chars=config.discord.snippet_chars)
+
+    def notifier_factory(instance):
+        if args.dry_run:
+            return console
+        return DiscordWebhookNotifier(instance.webhook_url or "", instance, config.discord, http)
+
+    pipeline = Pipeline(config, collectors, store, notifier_factory, ...)
+</code></pre>
+  <a class="where" href="codigo.html?f=cli.py&amp;q=def notifier_factory">cli.py</a>
+  <p><code>notifier_factory</code> usa <code>args</code>, <code>console</code>, <code>config</code> e <code>http</code>, que pertencem a <code>cmd_run</code>. O pipeline recebe a função e a chama com uma instância, sem saber nada sobre dry-run ou Discord. Toda a decisão ficou “empacotada” dentro da closure.</p>
+  <p>Um caso mais simples é a função <code>total</code> dentro de <code>_fit_total</code> no <code>notifiers/discord.py</code>: uma ajudante que só faz sentido ali, então fica escondida ali.</p>
+</section>
+
+<section id="lambda">
+  <h2>Lambda: função de uma expressão</h2>
+  <p><code>lambda argumentos: expressão</code> cria uma função pequena sem nome. O uso mais comum é dizer ao <code>sorted</code> como ordenar:</p>
+<pre><code class="py">
+candidates.sort(key=lambda c: (-c[1].score, c[0].created_at))
+</code></pre>
+  <a class="where" href="codigo.html?f=pipeline.py&amp;q=candidates.sort">pipeline.py</a>
+  <p>Para cada candidato <code>c</code> (uma tupla post + resultado), a chave é “pontuação com sinal trocado, depois data”. Ordenar pelo negativo dá ordem decrescente de pontuação; em empate, vence o post mais antigo. Mais no <a href="05-fluxo.html#sorted">capítulo 5</a>.</p>
+  <p>Outro exemplo, em <code>compile_term</code>: <code>wordish = lambda ch: ch.isalnum() or ch in "*_"</code>. Lambdas atribuídas a variáveis costumam ser desencorajadas (o comentário <code>noqa</code> silencia o aviso do linter); um <code>def</code> faria o mesmo com nome no traceback.</p>
+</section>
+
+<section id="puras">
+  <h2>Funções puras</h2>
+  <p>Uma função é <b>pura</b> quando o resultado depende só dos argumentos e ela não muda nada fora de si. <code>normalize</code>, <code>truncate</code>, <code>compile_term</code> e <code>build_embed</code> são puras. Vantagens:</p>
+  <ul>
+    <li>são fáceis de testar: chame e compare o resultado;</li>
+    <li>são fáceis de entender: não há efeito escondido;</li>
+    <li>podem ser reutilizadas em qualquer lugar (o <a href="../index.html#playground">playground</a> só funciona no navegador porque o motor de regras é puro).</li>
+  </ul>
+  <p>O bot concentra os efeitos (rede, banco, arquivo, relógio) nas bordas: <code>http.py</code>, <code>storage.py</code>, os coletores e notificadores. O miolo é puro.</p>
+</section>
+
+<section id="quiz">
+  <h2>Confira o que aprendeu</h2>
+  <details class="quiz"><summary>Qual a diferença entre <code>sleep=time.sleep</code> e <code>sleep=time.sleep(1)</code>?</summary><p>A primeira passa a função. A segunda chama a função na hora (espera 1 segundo) e passa o resultado dela, que é <code>None</code>.</p></details>
+  <details class="quiz"><summary>Por que <code>notifier_factory</code> é uma função, e não simplesmente um notificador já criado?</summary><p>Porque cada instância (PT-BR, EN) precisa de um notificador com o <b>seu</b> webhook. O pipeline chama a fábrica uma vez por instância. No dry-run, a fábrica devolve sempre o mesmo notificador de terminal.</p></details>
+  <details class="quiz"><summary>Como ordenar uma lista de posts do mais novo para o mais velho?</summary><p><code>sorted(posts, key=lambda p: p.created_at, reverse=True)</code>.</p></details>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

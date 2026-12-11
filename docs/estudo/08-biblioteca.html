@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>8. Biblioteca padrão e pacotes · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="datetime, pathlib, logging, sqlite3, json, argparse, signal, xml e os pacotes requests, PyYAML e python-dotenv como o ThreadPulse usa.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="08-biblioteca.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 1 · Capítulo 8</div>
+  <h1>Biblioteca padrão e pacotes de terceiros</h1>
+  <p class="lead">O ThreadPulse depende de só três pacotes externos. Banco de dados, datas, XML, linha de comando e logs vêm com o Python. Este capítulo é um guia de consulta: cada módulo, o mínimo para entender o bot e onde ele aparece.</p>
+  <div class="meta"><span>consulta</span><span>~ 45 min</span></div>
+</header>
+
+<section id="datetime">
+  <h2><code>datetime</code>: datas e fusos</h2>
+<pre><code class="py">
+from datetime import datetime, timedelta, timezone
+
+agora = datetime.now(timezone.utc)          # sempre com fuso!
+limite = agora - timedelta(hours=12)        # 12 horas atrás
+idade = agora - post.created_at             # subtrair datas dá um timedelta
+idade.total_seconds() / 3600                 # em horas
+</code></pre>
+  <p>Regra de ouro do projeto: <b>toda data é UTC e tem fuso</b> (<i>timezone-aware</i>). Datas sem fuso (<i>naive</i>) não podem ser comparadas com datas com fuso; o Python levanta <code>TypeError</code>. Por isso <code>parse_iso</code> coloca UTC em qualquer data que chegue sem fuso.</p>
+  <a class="where" href="codigo.html?f=textutils.py&amp;q=def parse_iso">textutils.py · parse_iso</a>
+  <p><code>timedelta</code> representa uma duração. <code>fromtimestamp(n, tz=timezone.utc)</code> converte um número de segundos desde 1970 (epoch, usado pelo Reddit) em data.</p>
+</section>
+
+<section id="pathlib">
+  <h2><code>pathlib</code>: caminhos de arquivo</h2>
+<pre><code class="py">
+from pathlib import Path
+
+path = Path("config.yaml")
+path.exists()                                   # existe?
+path.read_text(encoding="utf-8")                # ler tudo
+path.resolve().parent                           # pasta onde está o arquivo
+base_dir / db_path                              # juntar caminhos com /
+self.path.parent.mkdir(parents=True, exist_ok=True)   # criar pasta
+</code></pre>
+  <p>O operador <code>/</code> entre caminhos funciona em qualquer sistema: no Windows vira <code>\</code>, no Linux fica <code>/</code>. O <code>config.py</code> usa isso para que <code>data/threadpulse.db</code> seja relativo à pasta do <code>config.yaml</code>, não à pasta de onde você rodou o comando.</p>
+  <div class="callout"><span class="ico">🪟</span><p>Sempre passe <code>encoding="utf-8"</code> ao ler texto. No Windows, o padrão pode ser outra codificação e os acentos da config virariam lixo.</p></div>
+</section>
+
+<section id="logging">
+  <h2><code>logging</code>: registrar o que acontece</h2>
+<pre><code class="py">
+log = logging.getLogger(__name__)           # um logger por módulo
+
+log.debug("Aguardando %.1fs antes de chamar %s", wait, host)   # detalhe
+log.info("Bluesky: sessão iniciada como %s", handle)          # normal
+log.warning("Bluesky: falha na busca %s", query)               # atenção
+log.error("Bluesky desativado nesta execução: %s", exc)        # problema
+log.exception("coletor %s falhou", name)                       # problema + traceback
+</code></pre>
+  <p>Por que não <code>print</code>? Porque o logging tem <b>níveis</b>: com <code>--log-level DEBUG</code> você vê tudo; com <code>WARNING</code>, só problemas. Cada mensagem já sai com horário e módulo de origem. O formato é configurado uma vez só, em <code>_setup_logging</code>.</p>
+  <a class="where" href="codigo.html?f=cli.py&amp;q=def _setup_logging">cli.py · _setup_logging</a>
+  <p>O <code>print</code> continua sendo usado onde a saída <b>é</b> o produto: <code>explain</code>, <code>check-config</code> e <code>stats</code>.</p>
+</section>
+
+<section id="sqlite">
+  <h2><code>sqlite3</code>: um banco num arquivo</h2>
+<pre><code class="py">
+conn = sqlite3.connect("data/threadpulse.db")    # ou ":memory:"
+conn.row_factory = sqlite3.Row                   # linhas acessíveis por nome
+row = conn.execute("SELECT 1 FROM posts WHERE instance_id = ? AND post_id = ?",
+                   (instance_id, post_id)).fetchone()
+conn.commit()                                     # grava de verdade
+</code></pre>
+  <a class="where" href="codigo.html?f=storage.py">storage.py</a>
+  <ul>
+    <li><code>?</code> são parâmetros: o sqlite3 insere os valores com segurança. Nunca monte SQL com f-string usando dados vindos de fora.</li>
+    <li>Sem <code>commit()</code>, as mudanças se perdem ao fechar a conexão.</li>
+    <li><code>":memory:"</code> cria um banco temporário na memória, que some ao fechar. O dry-run usa isso quando o arquivo ainda não existe.</li>
+  </ul>
+</section>
+
+<section id="json">
+  <h2><code>json</code></h2>
+  <p><code>json.loads(texto)</code> transforma JSON em dicionários e listas Python; <code>json.dumps(obj)</code> faz o contrário. O replay lê o arquivo de exemplos com <code>json.loads(path.read_text(...))</code>. As respostas da API chegam como JSON e o <code>requests</code> converte com <code>resp.json()</code>.</p>
+</section>
+
+<section id="argparse">
+  <h2><code>argparse</code>: a linha de comando</h2>
+<pre><code class="py">
+parser = argparse.ArgumentParser(prog="threadpulse")
+sub = parser.add_subparsers(dest="command")
+
+run = sub.add_parser("run", help="executa a coleta")
+run.add_argument("--dry-run", action="store_true")       # liga/desliga
+run.add_argument("-i", "--instance", action="append")    # pode repetir
+run.add_argument("--interval", type=float, default=20)   # converte para número
+
+args = parser.parse_args()
+args.dry_run, args.instance, args.command
+</code></pre>
+  <a class="where" href="codigo.html?f=cli.py&amp;q=def build_parser">cli.py · build_parser</a>
+  <p>O argparse gera o <code>--help</code> sozinho a partir dos <code>help=…</code>, valida tipos e mostra erro se faltar algo obrigatório (<code>required=True</code>). Hífens viram sublinhados: <code>--dry-run</code> vira <code>args.dry_run</code>.</p>
+</section>
+
+<section id="signal">
+  <h2><code>signal</code> e <code>threading.Event</code></h2>
+  <p>O <code>--loop</code> precisa esperar 20 minutos, mas parar na hora se você apertar Ctrl+C. A combinação:</p>
+<pre><code class="py">
+stop = threading.Event()                   # uma bandeira, começa desligada
+signal.signal(signal.SIGINT, lambda *a: stop.set())    # Ctrl+C liga a bandeira
+if stop.wait(20 * 60):                     # espera até 20 min OU até a bandeira ligar
+    break
+</code></pre>
+  <p><code>stop.wait</code> devolve <code>True</code> se a bandeira foi ligada durante a espera. Com <code>time.sleep(1200)</code>, o programa só perceberia o Ctrl+C depois de acordar.</p>
+</section>
+
+<section id="xml">
+  <h2><code>xml.etree.ElementTree</code> e <code>html.parser</code></h2>
+  <p>O RSS do Reddit é XML. <code>ET.fromstring(texto)</code> devolve a raiz; <code>root.findall("tag")</code>, <code>entry.findtext("tag")</code> e <code>elemento.get("atributo")</code> navegam por ela. O <code>HTMLParser</code>, visto no <a href="04-classes.html#heranca">capítulo 4</a>, lê o HTML de dentro de cada entrada.</p>
+</section>
+
+<section id="outros">
+  <h2>Outros que aparecem</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Módulo</th><th>Para quê</th><th>Onde</th></tr></thead>
+    <tbody>
+      <tr><td><code>re</code></td><td>expressões regulares</td><td>matching, textutils</td></tr>
+      <tr><td><code>unicodedata</code></td><td>acentos e normalização</td><td>textutils</td></tr>
+      <tr><td><code>urllib.parse.urlsplit</code></td><td>extrair o host de uma URL</td><td>http</td></tr>
+      <tr><td><code>email.utils.parsedate_to_datetime</code></td><td>ler datas de cabeçalho HTTP</td><td>http</td></tr>
+      <tr><td><code>random</code>, <code>time</code></td><td>jitter e esperas</td><td>http</td></tr>
+      <tr><td><code>os.getenv</code></td><td>ler variáveis de ambiente</td><td>config, cli, bluesky</td></tr>
+      <tr><td><code>dataclasses</code>, <code>abc</code>, <code>typing</code></td><td>estrutura das classes</td><td>em todo lugar</td></tr>
+      <tr><td><code>collections.deque</code></td><td>fila eficiente</td><td>testes (<code>FakeSession</code>)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="requests">
+  <h2>Pacote <code>requests</code></h2>
+<pre><code class="py">
+session = requests.Session()
+session.headers["User-Agent"] = "ThreadPulse/0.1"
+resp = session.request("GET", url, params={"q": "linktree"}, timeout=20)
+resp.status_code, resp.headers, resp.json(), resp.text
+</code></pre>
+  <p>Três cuidados que o bot toma e você deveria copiar: <b>sempre</b> passar <code>timeout</code> (sem ele, uma conexão travada espera para sempre), usar uma <code>Session</code> (reaproveita conexões) e identificar-se com um User-Agent.</p>
+  <a class="where" href="codigo.html?f=http.py&amp;q=def request">http.py · request</a>
+</section>
+
+<section id="yaml">
+  <h2>Pacote <code>PyYAML</code></h2>
+  <p><code>yaml.safe_load(texto)</code> transforma YAML em dicionários e listas. Use sempre <code>safe_load</code>: o <code>load</code> comum pode criar objetos Python arbitrários a partir do arquivo, o que é um risco se o YAML vier de fonte não confiável.</p>
+</section>
+
+<section id="dotenv">
+  <h2>Pacote <code>python-dotenv</code></h2>
+  <p>Lê um arquivo <code>.env</code> e coloca cada linha <code>NOME=valor</code> nas variáveis de ambiente do processo. O bot importa o pacote <b>dentro</b> da função <code>_load_env</code>, para que ele seja opcional, e usa <code>override=False</code>: se a variável já existir (como os secrets do Actions), ela vence o arquivo.</p>
+  <a class="where" href="codigo.html?f=cli.py&amp;q=def _load_env">cli.py · _load_env</a>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

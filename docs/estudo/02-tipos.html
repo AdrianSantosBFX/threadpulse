@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2. Tipos e estruturas de dados · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="str, int, bool, None, listas, tuplas, dicionários, conjuntos e anotações de tipo, com exemplos do ThreadPulse.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="02-tipos.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 1 · Capítulo 2</div>
+  <h1>Tipos e estruturas de dados</h1>
+  <p class="lead">Quase tudo que o bot faz é transformar dados de um formato para outro: JSON da API vira <code>Post</code>, YAML vira <code>Rules</code>, <code>MatchResult</code> vira embed. Escolher a estrutura certa para cada dado é metade do trabalho.</p>
+  <div class="meta"><span>básico</span><span>~ 50 min</span></div>
+</header>
+<div class="goals"><b>Ao terminar, você vai saber:</b><ul>
+  <li>os tipos básicos e uma pegadinha do <code>bool</code>;</li>
+  <li>quando usar lista, tupla, dicionário ou conjunto;</li>
+  <li>a diferença entre mutável e imutável, e por que o bot prefere imutável;</li>
+  <li>ler anotações como <code>dict[str, list[Post]]</code> e <code>str | None</code>.</li>
+</ul></div>
+
+<section id="basicos">
+  <h2>Os tipos básicos</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Tipo</th><th>Exemplo no bot</th><th>Onde</th></tr></thead>
+    <tbody>
+      <tr><td><code>str</code></td><td><code>"bluesky:at://did:plc:…"</code>, o id de um post</td><td><code>models.py</code></td></tr>
+      <tr><td><code>int</code></td><td><code>max_alerts_per_run: 15</code></td><td><code>config.py</code></td></tr>
+      <tr><td><code>float</code></td><td><code>title_weight = 1.5</code>, pesos e pontuações</td><td><code>matching.py</code></td></tr>
+      <tr><td><code>bool</code></td><td><code>nsfw: bool = False</code></td><td><code>models.py</code></td></tr>
+      <tr><td><code>None</code></td><td>“não tem”: <code>author: str | None = None</code></td><td><code>models.py</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>A pegadinha: <code>bool</code> é um <code>int</code></h3>
+  <p>Por razões históricas, <code>True</code> vale 1 e <code>False</code> vale 0, e <code>isinstance(True, int)</code> dá <code>True</code>. Isso pode deixar passar erros de configuração. Por isso os validadores checam <code>bool</code> <b>antes</b>:</p>
+<pre><code class="py">
+def as_int(value, field_name, lo, hi):
+    if isinstance(value, bool) or not isinstance(value, int) or not lo &lt;= value &lt;= hi:
+        raise SettingsError(f"'{field_name}' deve ser um inteiro entre {lo} e {hi}")
+    return value
+</code></pre>
+  <a class="where" href="codigo.html?f=collectors/base.py&amp;q=def as_int">collectors/base.py</a>
+  <p>Sem a primeira checagem, <code>limit: true</code> no YAML seria aceito como <code>limit: 1</code>. Repare também em <code>lo &lt;= value &lt;= hi</code>: o Python permite encadear comparações como na matemática.</p>
+<pre><code class="py">
+&gt;&gt;&gt; True + True
+2
+&gt;&gt;&gt; isinstance(True, int)
+True
+</code></pre>
+</section>
+
+<section id="none">
+  <h2><code>None</code> e o valor “verdadeiro”</h2>
+  <p><code>None</code> representa ausência de valor. Em um <code>if</code>, ele conta como falso, assim como <code>0</code>, <code>""</code>, <code>[]</code> e <code>{}</code>. Isso permite escrever padrões bem compactos:</p>
+<pre><code class="py">
+author = view.get("author") or {}     # se vier None, usa um dicionário vazio
+return first or "(sem texto)"         # se o texto for vazio, usa a frase
+</code></pre>
+  <p>Mas cuidado: às vezes vazio é um valor legítimo e diferente de “não informado”. O coletor do Bluesky usa <code>is not None</code> justamente para distinguir os dois:</p>
+<pre><code class="py">
+self.handle = handle if handle is not None else os.getenv("BLUESKY_HANDLE", "").strip()
+</code></pre>
+  <a class="where" href="codigo.html?f=collectors/bluesky.py&amp;q=self.handle">collectors/bluesky.py</a>
+  <p>Se um teste passar <code>handle=""</code> de propósito, ele é respeitado. Com um simples <code>handle or os.getenv(…)</code>, o texto vazio seria trocado pela variável de ambiente.</p>
+  <div class="callout pitfall"><span class="ico">⚠️</span><p>Compare com <code>None</code> usando <code>is</code>, não <code>==</code>: <code>if x is None</code>. Existe um único <code>None</code> no programa inteiro, e <code>is</code> verifica se é aquele objeto.</p></div>
+</section>
+
+<section id="colecoes">
+  <h2>As quatro coleções</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Coleção</th><th>Características</th><th>No bot</th></tr></thead>
+    <tbody>
+      <tr><td><code>list</code> <code>[a, b]</code></td><td>ordenada, mutável, aceita repetidos</td><td><code>result.posts</code>, a lista que o coletor vai enchendo</td></tr>
+      <tr><td><code>tuple</code> <code>(a, b)</code></td><td>ordenada, <b>imutável</b></td><td><code>Post.langs</code>, <code>Rules.intent</code>, <code>config.instances</code></td></tr>
+      <tr><td><code>dict</code> <code>{k: v}</code></td><td>chave → valor, busca rápida pela chave</td><td><code>Post.metrics</code>, <code>REGISTRY</code>, <code>LABELS</code></td></tr>
+      <tr><td><code>set</code> <code>{a, b}</code></td><td>sem ordem, sem repetidos, busca rápida</td><td><code>seen_ids</code> no config, rótulos NSFW</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Dicionário: o canivete suíço</h3>
+  <p>Quase todo dado que chega de fora é um dicionário: JSON da API, YAML da config. Três operações aparecem o tempo todo:</p>
+<pre><code class="py">
+record.get("text") or ""                       # ler sem KeyError se faltar
+{**cls.SETTINGS_DEFAULTS, **raw}                # juntar: o da direita vence
+{401: AuthError, 403: BlockedError}.get(status, HttpError)   # escolher por chave
+</code></pre>
+  <p>A segunda linha é como cada coletor aplica os valores padrão: começa com os padrões e sobrescreve com o que o usuário configurou. A terceira substitui uma escada de <code>if</code>s.</p>
+  <a class="where" href="codigo.html?f=http.py&amp;q=error_cls">http.py</a>
+
+  <h3>Conjunto: perguntar “está dentro?”</h3>
+  <p>Perguntar <code>x in lista</code> obriga o Python a olhar item por item. Num conjunto, a resposta é praticamente instantânea, não importa o tamanho. Por isso as stopwords de idioma são conjuntos:</p>
+<pre><code class="py">
+PT_STOPWORDS = frozenset("""de que nao para com uma um ...""".split())
+pt = sum(1 for t in tokens if t in PT_STOPWORDS)
+</code></pre>
+  <a class="where" href="codigo.html?f=textutils.py&amp;q=PT_STOPWORDS">textutils.py</a>
+  <p>Conjuntos também fazem operações da matemática. O Bluesky usa a <b>interseção</b> <code>&amp;</code> para saber se um post tem algum rótulo adulto:</p>
+<pre><code class="py">
+nsfw=bool(labels &amp; NSFW_LABELS)    # algum rótulo em comum?
+</code></pre>
+<pre><code class="py">
+&gt;&gt;&gt; {"porn", "spam"} &amp; {"porn", "gore"}
+{'porn'}
+&gt;&gt;&gt; bool(set())
+False
+</code></pre>
+</section>
+
+<section id="mutabilidade">
+  <h2>Mutável e imutável</h2>
+  <p>Uma lista pode ser alterada depois de criada (<code>append</code>, <code>remove</code>); uma tupla não. O bot prefere estruturas imutáveis para tudo que é “resultado pronto”: <code>Post</code>, <code>Rules</code>, <code>AppConfig</code>. As listas aparecem só onde algo está sendo construído, como os posts de uma coleta.</p>
+  <div class="callout analogy"><span class="ico">🧊</span><p>Imutável é como um documento assinado: se alguém quiser outra versão, faz uma cópia nova. Ninguém consegue alterar o original enquanto outra parte do programa está lendo.</p></div>
+  <p>Com <code>frozenset</code> é a mesma ideia: um <code>set</code> que não muda. O <code>Rules</code> guarda <code>blocked_authors</code> como <code>frozenset</code> porque a dataclass inteira é congelada.</p>
+</section>
+
+<section id="hints">
+  <h2>Anotações de tipo</h2>
+  <p>As anotações dizem que tipo cada coisa deveria ter. O Python <b>não verifica</b> isso ao rodar; elas servem para quem lê, para o editor (autocompletar e avisos) e para ferramentas como o mypy.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Anotação</th><th>Lê-se</th></tr></thead>
+    <tbody>
+      <tr><td><code>str | None</code></td><td>texto ou nada</td></tr>
+      <tr><td><code>list[Post]</code></td><td>lista de posts</td></tr>
+      <tr><td><code>dict[str, int]</code></td><td>dicionário de texto para inteiro, como <code>metrics</code></td></tr>
+      <tr><td><code>tuple[str, ...]</code></td><td>tupla de textos, de qualquer tamanho</td></tr>
+      <tr><td><code>dict[str, type[Collector]]</code></td><td>texto para <b>classe</b> de coletor (não instância), o <code>REGISTRY</code></td></tr>
+      <tr><td><code>Callable[[float], None]</code></td><td>função que recebe um float e não devolve nada, como <code>time.sleep</code></td></tr>
+      <tr><td><code>Any</code></td><td>qualquer coisa (usado para dados crus do YAML/JSON)</td></tr>
+    </tbody>
+  </table></div>
+<pre><code class="py">
+def build_collectors(config: "AppConfig", http: HttpClient) -&gt; dict[str, Collector]:
+</code></pre>
+  <p>Só pela assinatura você sabe: recebe a config e um cliente HTTP, devolve um dicionário de nome para coletor. A seta <code>-&gt;</code> indica o tipo de retorno.</p>
+</section>
+
+<section id="future">
+  <h2><code>from __future__ import annotations</code></h2>
+  <p>Quase todo arquivo do bot começa com essa linha. Ela faz o Python guardar as anotações como texto, sem avaliá-las na hora. Duas consequências práticas:</p>
+  <ul>
+    <li>uma classe pode citar a si mesma ou outra definida mais abaixo, como em <code>def __enter__(self) -&gt; "Store"</code>;</li>
+    <li>as anotações não custam nada ao carregar o módulo.</li>
+  </ul>
+</section>
+
+<section id="type-checking">
+  <h2><code>TYPE_CHECKING</code>: quebrando o import circular</h2>
+  <p>Lembra do problema do <a href="01-projeto.html#imports">capítulo 1</a>? <code>config.py</code> importa os coletores, e os coletores precisam do tipo <code>InstanceConfig</code>. A solução:</p>
+<pre><code class="py">
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # evita import circular com config.py
+    from ..config import InstanceConfig
+
+def collect(self, instance: "InstanceConfig") -&gt; CollectResult: ...
+</code></pre>
+  <a class="where" href="codigo.html?f=collectors/base.py&amp;q=TYPE_CHECKING">collectors/base.py</a>
+  <p><code>TYPE_CHECKING</code> é <code>False</code> quando o programa roda, então o import nunca acontece de verdade. Só ferramentas de checagem de tipos (que fingem que é <code>True</code>) o enxergam. As aspas em <code>"InstanceConfig"</code> deixam a anotação como texto.</p>
+</section>
+
+<section id="quiz">
+  <h2>Confira o que aprendeu</h2>
+  <details class="quiz"><summary>Por que <code>Post.langs</code> é <code>tuple[str, ...]</code> e não <code>list[str]</code>?</summary><p>Porque <code>Post</code> é uma dataclass congelada. Se <code>langs</code> fosse lista, o objeto seria “meio imutável”: ninguém poderia trocar a lista, mas qualquer um poderia dar <code>append</code> nela.</p></details>
+  <details class="quiz"><summary>Que tipo de dado você usaria para guardar os ids já vistos numa coleta, e por quê?</summary><p>Um <code>set</code> ou, como o pipeline faz, as chaves de um <code>dict</code>: verificar se um id já está lá é instantâneo e não há repetidos.</p></details>
+  <details class="quiz"><summary>O que <code>{**{"a": 1, "b": 2}, **{"b": 3}}</code> devolve?</summary><p><code>{'a': 1, 'b': 3}</code>. Na junção, a chave repetida fica com o valor do dicionário da direita.</p></details>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>7. Texto, Unicode e regex · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="Como o ThreadPulse normaliza texto com Unicode NFKD e transforma termos da config em expressões regulares, passo a passo.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="07-texto-regex.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 1 · Capítulo 7</div>
+  <h1>Texto, Unicode e expressões regulares</h1>
+  <p class="lead">O motor de regras é, no fundo, um comparador de texto muito bem pensado. Este capítulo mostra como “Alguém RECOMENDA uma alternativa ao Linktree?” e o termo <code>alguem recomenda</code> chegam a se encontrar.</p>
+  <div class="meta"><span>intermediário</span><span>~ 70 min</span></div>
+</header>
+<div class="goals"><b>Ao terminar, você vai saber:</b><ul>
+  <li>por que “ç” pode ser um ou dois caracteres;</li>
+  <li>o que a função <code>normalize</code> faz, passo a passo;</li>
+  <li>ler as peças básicas de uma regex;</li>
+  <li>como <code>compile_term</code> transforma <code>bot ... servidor</code> numa regex;</li>
+  <li>o que são lookarounds e por que eles impedem <code>site</code> de casar em “website”.</li>
+</ul></div>
+
+<section id="unicode">
+  <h2>Unicode: letras, acentos e códigos</h2>
+  <p>Para o computador, cada caractere é um número (um <i>code point</i>). O problema: o mesmo texto visível pode ter representações diferentes. “ç” pode ser um caractere só, ou um “c” seguido de um sinal de cedilha “combinante”, que se encaixa na letra anterior.</p>
+<pre><code class="py">
+&gt;&gt;&gt; import unicodedata
+&gt;&gt;&gt; [unicodedata.name(c) for c in unicodedata.normalize("NFKD", "ção")]
+['LATIN SMALL LETTER C', 'COMBINING CEDILLA', 'LATIN SMALL LETTER A', 'COMBINING TILDE', 'LATIN SMALL LETTER O']
+</code></pre>
+  <p>A forma <b>NFKD</b> separa sempre letra e acento. Depois disso, tirar os acentos fica fácil: basta descartar os caracteres “combinantes”.</p>
+</section>
+
+<section id="normalize">
+  <h2><code>normalize</code>, passo a passo</h2>
+<pre><code class="py">
+def normalize(text: str | None) -&gt; str:
+    if not text:
+        return ""
+    text = text.translate(_PUNCT_MAP)
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    return _WS.sub(" ", text.casefold()).strip()
+</code></pre>
+  <a class="where" href="codigo.html?f=textutils.py&amp;q=def normalize">textutils.py</a>
+  <p>Acompanhe o que acontece com um texto vindo de um celular:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Passo</th><th>Texto</th></tr></thead>
+    <tbody>
+      <tr><td>original</td><td><code>␣␣Alguém RECOMENDA␣␣␣uma “alternativa” — ao Linktree?␣␣</code></td></tr>
+      <tr><td><code>translate</code>: aspas e travessão retos</td><td><code>␣␣Alguém RECOMENDA␣␣␣uma "alternativa" - ao Linktree?␣␣</code></td></tr>
+      <tr><td>NFKD + remover combinantes</td><td><code>␣␣Alguem RECOMENDA␣␣␣uma "alternativa" - ao Linktree?␣␣</code></td></tr>
+      <tr><td><code>casefold</code></td><td><code>␣␣alguem recomenda␣␣␣uma "alternativa" - ao linktree?␣␣</code></td></tr>
+      <tr><td>espaços colapsados + <code>strip</code></td><td><code>alguem recomenda uma "alternativa" - ao linktree?</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>O ponto-chave: a mesma função é aplicada <b>ao post e aos termos da config</b>. Você escreve <code>notificação de live</code> ou <code>notificacao de live</code> na config, tanto faz: os dois lados viram a mesma coisa antes da comparação.</p>
+  <div class="callout"><span class="ico">🔍</span><p><code>casefold</code> é um <code>lower</code> mais agressivo, feito para comparar textos: <code>"Straße".casefold()</code> dá <code>"strasse"</code>, enquanto <code>lower</code> mantém o “ß”.</p></div>
+</section>
+
+<section id="regex">
+  <h2>O mínimo de regex para ler o bot</h2>
+  <p>Uma expressão regular é um padrão que descreve textos. As peças usadas pelo ThreadPulse:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Peça</th><th>Casa com</th></tr></thead>
+    <tbody>
+      <tr><td><code>\w</code></td><td>uma letra, dígito ou <code>_</code></td></tr>
+      <tr><td><code>\W</code></td><td>qualquer coisa que <b>não</b> seja <code>\w</code> (espaço, pontuação)</td></tr>
+      <tr><td><code>\s</code></td><td>um espaço em branco (espaço, tab, quebra de linha)</td></tr>
+      <tr><td><code>[\s\-_]</code></td><td>um caractere da lista: espaço, hífen ou sublinhado</td></tr>
+      <tr><td><code>+</code> / <code>*</code></td><td>“um ou mais” / “zero ou mais” do anterior</td></tr>
+      <tr><td><code>{0,4}</code></td><td>“de 0 a 4 vezes”</td></tr>
+      <tr><td><code>(?:…)</code></td><td>agrupa sem capturar (só para aplicar um <code>{0,4}</code> ao grupo todo)</td></tr>
+      <tr><td><code>\?</code></td><td>um <code>?</code> de verdade (a barra tira o significado especial)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Em Python, regexes são escritas com <code>r"…"</code> (texto “cru”), para que <code>\w</code> não seja confundido com um escape de texto comum.</p>
+</section>
+
+<section id="compile-term">
+  <h2><code>compile_term</code>: do termo da config à regex</h2>
+  <p>Estes são os resultados reais da função, com <code>max_gap_words: 4</code>:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Na config</th><th>Regex gerada</th></tr></thead>
+    <tbody>
+      <tr><td><code>site</code></td><td><code>(?&lt;!\w)site(?!\w)</code></td></tr>
+      <tr><td><code>stream*</code></td><td><code>(?&lt;!\w)stream\w*(?!\w)</code></td></tr>
+      <tr><td><code>*stream*</code></td><td><code>(?&lt;!\w)\w*stream\w*(?!\w)</code></td></tr>
+      <tr><td><code>site pessoal</code></td><td><code>(?&lt;!\w)site[\s\-_]+pessoal(?!\w)</code></td></tr>
+      <tr><td><code>bot ... servidor</code></td><td><code>(?&lt;!\w)bot(?:\W+\w+){0,4}\W+servidor(?!\w)</code></td></tr>
+      <tr><td><code>?</code></td><td><code>\?</code></td></tr>
+      <tr><td><code>re:\bbots?\b</code></td><td><code>\bbots?\b</code> (usada como está)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Construindo <code>bot ... servidor</code></h3>
+  <ol class="steps">
+    <li><b>Normalizar e dividir pelo <code>...</code></b>
+      <p>Vira dois pedaços: <code>"bot"</code> e <code>"servidor"</code>.</p></li>
+    <li><b>Cada pedaço vira uma frase</b>
+      <p><code>_phrase_regex</code> divide em palavras e junta com <code>[\s\-_]+</code>. Aqui cada pedaço tem uma palavra só, então fica <code>bot</code> e <code>servidor</code>. Cada palavra passa por <code>_token_regex</code>, que troca <code>*</code> por <code>\w*</code> e escapa o resto.</p></li>
+    <li><b>Juntar com a “lacuna”</b>
+      <p>Entre os pedaços entra <code>(?:\W+\w+){0,4}\W+</code>: “de 0 a 4 vezes (separador + palavra), e depois um separador”. Em outras palavras, até 4 palavras no meio.</p></li>
+    <li><b>Colocar as bordas</b>
+      <p>Como o termo começa e termina com letra, ganha <code>(?&lt;!\w)</code> no começo e <code>(?!\w)</code> no fim.</p></li>
+  </ol>
+<pre><code class="py">
+&gt;&gt;&gt; import re
+&gt;&gt;&gt; padrao = re.compile(r"(?&lt;!\w)bot(?:\W+\w+){0,4}\W+servidor(?!\w)")
+&gt;&gt;&gt; bool(padrao.search("queria um bot pro meu servidor"))   # 2 palavras no meio
+True
+&gt;&gt;&gt; bool(padrao.search("bot que funciona bem em qualquer servidor"))  # 5 no meio
+False
+</code></pre>
+</section>
+
+<section id="lookaround">
+  <h2>Lookarounds: olhar sem consumir</h2>
+  <p><code>(?&lt;!\w)</code> é um <b>lookbehind negativo</b>: “neste ponto, o caractere anterior <b>não</b> pode ser letra”. <code>(?!\w)</code> é um <b>lookahead negativo</b>: “o próximo caractere não pode ser letra”. Eles verificam o vizinho sem fazer parte do que casou.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Texto</th><th><code>(?&lt;!\w)site(?!\w)</code></th><th>Por quê</th></tr></thead>
+    <tbody>
+      <tr><td>“meu <b>site</b> novo”</td><td>✅</td><td>espaço antes e depois</td></tr>
+      <tr><td>“o <b>site</b>!”</td><td>✅</td><td>pontuação não é letra</td></tr>
+      <tr><td>“web<b>site</b>”</td><td>❌</td><td>antes de “site” vem “b”, uma letra</td></tr>
+      <tr><td>“<b>site</b>s”</td><td>❌</td><td>depois vem “s”</td></tr>
+    </tbody>
+  </table></div>
+  <p>Por que não usar <code>\b</code> (limite de palavra), que parece fazer o mesmo? Porque <code>\b</code> só funciona ao lado de letras. Termos como <code>[for hire]</code> começam com colchete, e o bot só coloca bordas quando o termo começa ou termina com letra. É isso que a função <code>wordish</code> decide.</p>
+<pre><code class="py">
+wordish = lambda ch: ch.isalnum() or ch in "*_"
+left = r"(?&lt;!\w)" if wordish(norm[0]) else ""
+right = r"(?!\w)" if wordish(norm[-1]) else ""
+</code></pre>
+  <a class="where" href="codigo.html?f=matching.py&amp;q=def compile_term">matching.py</a>
+</section>
+
+<section id="sobreposicao">
+  <h2>Quando dois termos casam no mesmo lugar</h2>
+  <p>Num post com “alternativa ao linktree”, casam dois termos de intenção: <code>alternativa ao linktree</code> (peso 4) e <code>linktree</code> (peso 2). Somar os dois daria 6 pontos para uma única ideia. O <code>_hits</code> resolve guardando a posição de cada acerto:</p>
+<pre><code class="py">
+&gt;&gt;&gt; import re
+&gt;&gt;&gt; texto = "procuro uma alternativa ao linktree"
+&gt;&gt;&gt; re.search("alternativa ao linktree", texto).span()
+(12, 35)
+&gt;&gt;&gt; re.search("linktree", texto).span()
+(27, 35)
+</code></pre>
+  <p>O trecho de <code>linktree</code> (27 a 35) está <b>dentro</b> do trecho do termo mais forte (12 a 35), então é ignorado. Veja o algoritmo completo <a href="codigo.html?f=matching.py&amp;q=_hits">no leitor</a>.</p>
+</section>
+
+<section id="pratica">
+  <h2>Experimente com a CLI</h2>
+  <p>O comando <code>explain</code> mostra o motor trabalhando. Teste os limites do que você aprendeu:</p>
+<pre><code class="raw">threadpulse explain -i pt-br --text "Sou streamer e queria um bot que funcione bem em qualquer servidor"
+threadpulse explain -i pt-br --text "Sou streamer e queria um bot pro meu servidor, alguém sabe?"</code></pre>
+  <p>Ou use o <a href="../index.html#playground">playground</a> da documentação, que roda o mesmo motor no navegador.</p>
+</section>
+
+<section id="quiz">
+  <h2>Confira o que aprendeu</h2>
+  <details class="quiz"><summary>O termo <code>dev indie</code> casa com “Dev-Indie”?</summary><p>Sim. O <code>normalize</code> deixa “dev-indie”, e a regex <code>dev[\s\-_]+indie</code> aceita o hífen como separador.</p></details>
+  <details class="quiz"><summary>Por que <code>stream*</code> não casa com “livestream”?</summary><p>Por causa do lookbehind <code>(?&lt;!\w)</code>: antes de “stream” vem “e”, que é letra. Para casar no meio da palavra, use <code>*stream*</code>.</p></details>
+  <details class="quiz"><summary>Escreva um termo que case “site” e “sites”, mas não “website”.</summary><p><code>site*</code> casa “sites”, mas também “sitezinho”. Para ser exato, use regex: <code>re:(?&lt;!\w)sites?(?!\w)</code>.</p></details>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

@@ -1,0 +1,500 @@
+/* Notas do leitor de código.
+ * Formato: NOTAS["arquivo.py"] = { resumo, blocos: [{ at, titulo, texto, ver }] }
+ *   at     → texto que aparece na PRIMEIRA linha do trecho (procurado depois da nota anterior)
+ *   texto  → HTML da explicação
+ *   ver    → links para os capítulos: [[href, rótulo], ...]
+ */
+window.NOTAS = {};
+const N = window.NOTAS;
+const C = (href, label) => [href, label];
+
+/* ======================================================================= */
+N["__init__.py"] = {
+  resumo: `<p>O arquivo mais curto do projeto, e um dos mais importantes: é ele que transforma a pasta <code>threadpulse/</code> em um <b>pacote</b> Python.</p>`,
+  blocos: [
+    { at: '"""ThreadPulse', titulo: "Docstring do pacote",
+      texto: `<p>Um texto entre três aspas logo no topo de um arquivo é a <b>docstring</b> do módulo. O Python guarda esse texto em <code>threadpulse.__doc__</code>, e ferramentas como <code>help(threadpulse)</code> o mostram.</p><p>Repare que a frase resume o projeto inteiro: escuta, filtra, prioriza e nunca posta.</p>`,
+      ver: [C("03-funcoes.html#docstring", "docstrings")] },
+    { at: "__version__", titulo: "Versão em um lugar só",
+      texto: `<p>Por convenção, a versão do pacote fica na variável <code>__version__</code>. Outros módulos importam daqui: o <code>cli.py</code> usa no <code>--version</code> e o <code>http.py</code> põe no User-Agent.</p><p>Os dois sublinhados de cada lado são o jeito do Python dizer “nome especial, combinado entre todos”.</p>`,
+      ver: [C("01-projeto.html#init", "__init__.py")] },
+  ],
+};
+
+N["__main__.py"] = {
+  resumo: `<p>Este arquivo existe para o comando <code>python -m threadpulse</code> funcionar. O <code>-m</code> procura o pacote e executa o <code>__main__.py</code> de dentro dele.</p>`,
+  blocos: [
+    { at: "from .cli import main", titulo: "Import relativo",
+      texto: `<p>O ponto em <code>.cli</code> quer dizer “o módulo <code>cli</code> deste mesmo pacote”. É um <b>import relativo</b>: funciona não importa onde o projeto esteja instalado.</p>`,
+      ver: [C("01-projeto.html#imports", "imports")] },
+    { at: "raise SystemExit", titulo: "Código de saída",
+      texto: `<p><code>main()</code> devolve um número (0, 1 ou 2). <code>raise SystemExit(n)</code> encerra o programa com esse número como <b>código de saída</b>. É ele que o GitHub Actions lê para saber se a execução deu certo (0) ou falhou (qualquer outro).</p>`,
+      ver: [C("01-projeto.html#main", "__main__ e entry point")] },
+  ],
+};
+
+/* ======================================================================= */
+N["models.py"] = {
+  resumo: `<p>Define o <b>Post</b>: o formato único que todo o resto do bot entende. Bluesky, Reddit e o arquivo de replay têm formatos diferentes, mas cada coletor converte o que recebe em <code>Post</code>. A partir daí, o motor de regras, o banco e o Discord nunca precisam saber de onde o post veio.</p><p>Bom primeiro arquivo para ler: curto e usado em todo lugar.</p>`,
+  blocos: [
+    { at: '"""Modelos', titulo: "Docstring do módulo", texto: `<p>Diz para que o arquivo serve e quem o usa: coletores, motor de regras e notificadores.</p>` },
+    { at: "from __future__ import annotations", titulo: "Anotações adiadas",
+      texto: `<p>Faz o Python guardar as anotações de tipo como texto em vez de avaliá-las na hora. Na prática: permite escrever <code>str | None</code> e referenciar classes que ainda nem foram definidas. Aparece no topo de quase todo arquivo do projeto.</p>`,
+      ver: [C("02-tipos.html#future", "from __future__")] },
+    { at: "from dataclasses import", titulo: "Imports da biblioteca padrão",
+      texto: `<p><code>dataclass</code> e <code>field</code> geram código de classe automaticamente; <code>datetime</code> representa data e hora. Os dois vêm com o Python, não precisam de <code>pip install</code>.</p>` },
+    { at: "@dataclass(frozen=True)", titulo: "Uma dataclass congelada",
+      texto: `<p>O decorador <code>@dataclass</code> lê os campos declarados abaixo e cria sozinho o <code>__init__</code>, o <code>__repr__</code> (como o objeto aparece no print) e o <code>__eq__</code> (comparação com <code>==</code>).</p><p><code>frozen=True</code> torna o objeto <b>imutável</b>: depois de criado, <code>post.title = "x"</code> dá erro. Isso evita que alguma parte do código altere o post “por baixo” das outras.</p>`,
+      ver: [C("04-classes.html#dataclass", "dataclass"), C("10-padroes.html#value-object", "Value Object")] },
+    { at: "id: str", titulo: "Campos obrigatórios",
+      texto: `<p>Cada linha <code>nome: tipo</code> é um campo. Os seis primeiros não têm valor padrão, então são obrigatórios ao criar um <code>Post</code>.</p><ul><li><code>id</code>: único entre todas as redes, porque leva a fonte como prefixo (<code>bluesky:…</code>).</li><li><code>origin</code>: texto para humanos, como <i>Bluesky · busca "linktree"</i>.</li><li><code>created_at</code>: o comentário avisa que é sempre UTC com fuso. Misturar datas com e sem fuso é uma fonte clássica de bug.</li></ul>`,
+      ver: [C("02-tipos.html#hints", "anotações de tipo")] },
+    { at: "author: str | None = None", titulo: "Campos opcionais",
+      texto: `<p><code>str | None</code> quer dizer “um texto ou nada”. O <code>= None</code> é o valor padrão.</p><p><code>metrics</code> usa <code>field(default_factory=dict)</code> em vez de <code>= {}</code>. Se fosse <code>= {}</code>, todos os posts dividiriam <b>o mesmo</b> dicionário. A fábrica cria um novo para cada post.</p><p><code>langs</code> é uma tupla, e não lista, porque o objeto é congelado: tupla também não muda.</p>`,
+      ver: [C("04-classes.html#default-factory", "default_factory"), C("02-tipos.html#none", "None")] },
+    { at: "@property", titulo: "Propriedade calculada",
+      texto: `<p><code>@property</code> faz um método ser lido como atributo: <code>post.display_title</code>, sem parênteses.</p><p>A lógica: se tem título, usa. Senão (Bluesky não tem título), pega a primeira linha não vazia do texto. <code>next(gerador, "")</code> devolve o primeiro item do gerador, ou <code>""</code> se não houver nenhum. Linhas longas são cortadas em 120 caracteres com “…”.</p><p><code>first or "(sem texto)"</code>: o <code>or</code> devolve o primeiro valor “verdadeiro”. Texto vazio conta como falso.</p>`,
+      ver: [C("04-classes.html#property", "@property"), C("05-fluxo.html#gerador", "geradores e next()")] },
+  ],
+};
+
+/* ======================================================================= */
+N["textutils.py"] = {
+  resumo: `<p>Funções pequenas e <b>puras</b> (recebem um valor, devolvem outro, não mexem em nada fora) para lidar com texto e datas. A mais importante é <code>normalize</code>: é ela que faz “Configuração” e “configuracao” serem a mesma coisa para o motor de regras.</p>`,
+  blocos: [
+    { at: '"""Utilitários', titulo: "Docstring", texto: `<p>Resume os cinco assuntos do arquivo: normalização, HTML, truncagem, idioma e datas.</p>` },
+    { at: "import re", titulo: "Imports",
+      texto: `<p><code>re</code> é o módulo de expressões regulares. <code>unicodedata</code> conhece cada caractere Unicode (inclusive quais são acentos). <code>HTMLParser</code> lê HTML sem precisar de biblioteca externa.</p>`,
+      ver: [C("08-biblioteca.html", "biblioteca padrão")] },
+    { at: "_WS = re.compile", titulo: "Constantes do módulo",
+      texto: `<p><code>_WS</code> casa qualquer sequência de espaços, tabs e quebras de linha. Compilar a regex uma vez, no carregamento do módulo, evita recompilar a cada chamada.</p><p><code>str.maketrans</code> monta uma tabela de troca: aspas curvas viram retas e travessões viram hífen. Assim “What’s” (do celular) casa com <code>what's</code> (digitado na config).</p><p>O sublinhado no começo do nome indica “uso interno deste módulo”.</p>`,
+      ver: [C("07-texto-regex.html#normalize", "normalização")] },
+    { at: "def normalize(", titulo: "normalize: o coração da comparação",
+      texto: `<p>Quatro passos:</p><ul><li><code>translate</code>: aplica a tabela de aspas e traços.</li><li><code>unicodedata.normalize("NFKD", …)</code>: separa letras de acentos. “ç” vira “c” + um acento combinante.</li><li>O <code>join</code> com gerador joga fora os acentos (<code>combining(ch)</code> é verdadeiro para eles).</li><li><code>casefold()</code> é um <code>lower()</code> mais forte (trata até o “ß” alemão), e o <code>_WS.sub</code> junta espaços repetidos.</li></ul><p>O mesmo <code>normalize</code> é aplicado ao post <b>e</b> aos termos da config, então os dois lados sempre falam a mesma língua.</p>`,
+      ver: [C("07-texto-regex.html#unicode", "Unicode e NFKD")] },
+    { at: "class _TextExtractor(HTMLParser):", titulo: "Herdando do HTMLParser",
+      texto: `<p>O <code>HTMLParser</code> lê o HTML e chama métodos conforme encontra coisas: <code>handle_starttag</code> ao ver <code>&lt;p&gt;</code>, <code>handle_data</code> ao ver texto. A subclasse <b>sobrescreve</b> esses métodos para fazer o que quer: guardar o texto e inserir quebras de linha em tags de bloco.</p><p><code>super().__init__(convert_charrefs=True)</code> chama o construtor da classe-mãe e pede que <code>&amp;amp;</code> já venha como <code>&amp;</code>.</p>`,
+      ver: [C("04-classes.html#heranca", "herança e super()")] },
+    { at: "def html_to_text(", titulo: "html_to_text",
+      texto: `<p>Usado pelo coletor do Reddit, cujo RSS vem em HTML. Alimenta o parser, junta as partes e limpa cada linha. O <code>if line</code> no final descarta linhas vazias.</p>` },
+    { at: "def truncate(", titulo: "truncate: cortar sem quebrar palavra",
+      texto: `<p>Corta o texto para caber num limite (o Discord tem vários). Detalhe esperto: procura o último espaço com <code>rfind(" ")</code> e só corta ali se o espaço estiver nos últimos 40% do trecho. Assim evita tanto cortar no meio da palavra quanto perder texto demais.</p><p><code>rstrip(" ,.;:-\\n")</code> tira pontuação solta antes do “…”.</p>`,
+      ver: [C("05-fluxo.html#fatiamento", "fatiamento [:n]")] },
+    { at: "_MD_SPECIAL", titulo: "Escapar markdown",
+      texto: `<p>Se alguém posta <code>**texto**</code> ou <code>[clique](url-maliciosa)</code>, o Discord formataria isso dentro do alerta. A regex encontra esses caracteres especiais e o <code>sub</code> coloca uma barra antes de cada um (<code>\\1</code> é “o que foi capturado”). É uma medida de segurança.</p>` },
+    { at: "def quote_block(", titulo: "Citação do Discord",
+      texto: `<p>Coloca <code>&gt; </code> na frente de cada linha, que é como o Discord mostra citações. Linhas começando com <code>#</code> ganham uma barra, senão virariam títulos gigantes. <code>text.splitlines() or [""]</code> garante pelo menos uma linha.</p>` },
+    { at: "def parse_iso(", titulo: "Ler datas ISO-8601",
+      texto: `<p>As APIs mandam datas como <code>2026-12-03T20:00:00.123456789Z</code>. Três ajustes antes do <code>fromisoformat</code>:</p><ul><li>trocar o <code>Z</code> (de “Zulu”, UTC) por <code>+00:00</code>;</li><li>cortar frações com mais de 6 dígitos (o Python 3.10 não aceita);</li><li>se vier sem fuso, assumir UTC.</li></ul><p>Em caso de erro devolve <code>None</code> em vez de explodir: quem chama decide o que fazer.</p>`,
+      ver: [C("08-biblioteca.html#datetime", "datetime e fusos")] },
+    { at: "def to_iso_z(", titulo: "O caminho inverso", texto: `<p>Converte para UTC e formata com <code>Z</code>, o formato que o parâmetro <code>since</code> do Bluesky espera.</p>` },
+    { at: "def humanize_age(", titulo: "“há 35 min”",
+      texto: `<p><code>divmod(a, b)</code> devolve quociente e resto de uma vez: <code>divmod(125, 60)</code> → <code>(2, 5)</code>. Duas chamadas seguidas transformam minutos em dias, horas e minutos.</p><p><code>{mins:02d}</code> numa f-string formata com dois dígitos: 5 vira “05”.</p>`,
+      ver: [C("05-fluxo.html#fstring", "f-strings")] },
+    { at: "# --- Guarda de idioma", titulo: "Palavras que denunciam o idioma",
+      texto: `<p>Duas listas de <b>stopwords</b>: palavras muito comuns de cada língua. O comentário explica uma escolha importante: palavras que existem nas duas línguas (“a”, “do”, “me”) ficaram de fora, senão confundiriam a contagem.</p><p><code>frozenset</code> é um conjunto imutável. Perguntar <code>"que" in PT_STOPWORDS</code> num conjunto é instantâneo, mesmo com muitas palavras.</p>`,
+      ver: [C("02-tipos.html#colecoes", "set e frozenset")] },
+    { at: "def guess_language(", titulo: "Palpite de idioma",
+      texto: `<p>Conta quantas palavras de cada lista aparecem. Com menos de 3 no total, não arrisca (<code>None</code>). Só declara um idioma se ele tiver 50% a mais de ocorrências que o outro.</p><p>É simples de propósito: barato, sem dependência e explicável. O motor só usa isso como rede de segurança.</p>`,
+      ver: [C("11-decisoes.html#idioma", "por que tão simples?")] },
+  ],
+};
+
+/* ======================================================================= */
+N["matching.py"] = {
+  resumo: `<p>O <b>motor de triagem</b>: decide se um post vira alerta e quantos pontos ele vale. Tem duas partes: um <b>compilador</b> que transforma os termos da config (<code>stream*</code>, <code>bot ... servidor</code>) em expressões regulares, e o <code>RuleEngine</code>, que aplica as camadas de regras.</p><p>É o arquivo mais interessante para estudar regex e algoritmos simples. Teste o que ler aqui no <a href="../index.html#playground">playground</a>.</p>`,
+  blocos: [
+    { at: '"""Motor de triagem', titulo: "A docstring é a especificação",
+      texto: `<p>Lista as seis camadas na ordem em que são aplicadas e a sintaxe dos termos. Escrever isso no topo do arquivo faz a documentação morar junto do código que ela descreve.</p>` },
+    { at: "from __future__", titulo: "Imports", texto: `<p>Só biblioteca padrão e dois módulos do próprio projeto: o <code>Post</code> e as funções de texto.</p>` },
+    { at: 'GAP = "..."', titulo: "Constantes e erro próprio",
+      texto: `<p><code>_SEP</code> casa espaço, hífen ou sublinhado, uma ou mais vezes. É por isso que “boas vindas” casa “boas-vindas”.</p><p><code>TermSyntaxError</code> herda de <code>ValueError</code>: é um erro de valor, mas com nome próprio, então o <code>config.py</code> consegue capturar só ele e dizer em qual termo está o problema.</p>`,
+      ver: [C("06-erros.html#propria", "exceções próprias")] },
+    { at: "def _token_regex(", titulo: "O curinga *",
+      texto: `<p>Divide a palavra pelo <code>*</code>, escapa cada pedaço com <code>re.escape</code> (para que <code>?</code> e <code>.</code> sejam literais) e junta com <code>\\w*</code>, “zero ou mais letras”.</p><p>Exemplo: <code>stream*</code> → <code>stream\\w*</code>, que casa “streamer” e “streaming”.</p>`,
+      ver: [C("07-texto-regex.html#compile-term", "compile_term passo a passo")] },
+    { at: "def _phrase_regex(", titulo: "Frases",
+      texto: `<p>Divide a frase em palavras e junta com <code>_SEP</code>. “site pessoal” → <code>site[\\s\\-_]+pessoal</code>.</p>` },
+    { at: "def compile_term(", titulo: "compile_term: termo da config → regex",
+      texto: `<ul><li>Termo começando com <code>re:</code> é usado como regex crua.</li><li>Senão, normaliza e divide pelo <code>...</code>. Cada pedaço vira uma frase.</li><li><code>gap</code> casa “até N palavras no meio”: <code>(?:\\W+\\w+){0,N}\\W+</code>.</li><li>As bordas <code>(?&lt;!\\w)</code> e <code>(?!\\w)</code> são <b>lookarounds</b>: exigem que não haja letra antes nem depois. É isso que impede <code>site</code> de casar dentro de “website”.</li></ul><p>A lambda <code>wordish</code> verifica se o termo começa/termina com letra; um termo como <code>?</code> não deve ganhar borda de palavra.</p>`,
+      ver: [C("07-texto-regex.html#lookaround", "lookarounds"), C("03-funcoes.html#lambda", "lambda")] },
+  ],
+};
+N["matching.py"].blocos.push(
+  { at: "class Term:", titulo: "Term: termo já compilado",
+    texto: `<p>Guarda o texto original (<code>raw</code>, para mostrar no alerta), a regex pronta e o peso.</p><p><code>parse</code> é um <b>@classmethod</b>: recebe a própria classe (<code>cls</code>) em vez de uma instância, e serve de “construtor alternativo”. <code>Term.parse("stream*", 2)</code> é mais legível que montar a regex na mão.</p>`,
+    ver: [C("04-classes.html#classmethod", "@classmethod")] },
+  { at: "class KeywordGroup:", titulo: "Grupo de termos", texto: `<p>Um grupo do <code>must_match</code>, como “perfil”: um nome, vários termos e um peso único para todos.</p>` },
+  { at: "class Rules:", titulo: "Rules: todas as regras de uma instância",
+    texto: `<p>Uma dataclass com valores padrão para tudo. Os grupos de termos são <b>tuplas</b> e as listas de autores são <b>frozensets</b>: tudo imutável, coerente com <code>frozen=True</code>.</p><p>Quem monta um <code>Rules</code> a partir do YAML é o <code>config.py</code>. Este arquivo não sabe nada de YAML, e isso é proposital.</p>`,
+    ver: [C("09-arquitetura.html#camadas", "separação de responsabilidades")] },
+  { at: "class Hit:", titulo: "Hit: um termo que casou", texto: `<p>Registra qual termo casou, com que peso, se estava no título e quantos pontos rendeu. É com isso que o alerta mostra “por que casou”.</p>` },
+  { at: "class MatchResult:", titulo: "MatchResult: o veredito completo",
+    texto: `<p>Não guarda só “sim/não”: guarda a pontuação, todos os motivos de rejeição e cada termo encontrado. Isso permite que o mesmo resultado alimente o Discord, o <code>explain</code> e o log de descartes.</p><p>Esta dataclass não é <code>frozen</code>. Na prática ninguém a altera: ela é montada de uma vez no fim de <code>evaluate</code> e só é lida depois.</p>` },
+  { at: "def rejected_by(", titulo: "Primeiro motivo", texto: `<p>Propriedade que devolve o primeiro motivo de rejeição, ou <code>None</code> se o post foi aceito. É o que vai para a coluna <code>reason</code> do banco.</p>` },
+  { at: "def tier(", titulo: "Faixas de relevância", texto: `<p>Compara a pontuação com múltiplos do mínimo: ≥2× é alta, ≥1,4× é média. Faixas relativas continuam fazendo sentido se você mudar o <code>min_score</code>.</p>` },
+  { at: "def reason_lines(", titulo: "Texto do “por que casou”",
+    texto: `<p>Monta as linhas do campo do embed. A tupla de tuplas <code>(("intent", self.intent, "+"), …)</code> com desempacotamento no <code>for</code> evita repetir o mesmo código três vezes.</p>`,
+    ver: [C("05-fluxo.html#unpacking", "desempacotamento")] },
+  { at: "def _fmt(", titulo: "Formatar números", texto: `<p>O formato <code>:g</code> tira zeros inúteis: <code>3.0</code> vira “3” e <code>4.5</code> continua “4.5”.</p>` },
+  { at: "class RuleEngine:", titulo: "RuleEngine",
+    texto: `<p>Sem estado: recebe as regras uma vez e pode avaliar milhares de posts. Se <code>language_guard</code> estiver desligado, guarda <code>None</code> como idioma e a camada 3 nunca roda.</p>` },
+  { at: "def evaluate(", titulo: "evaluate: preparação",
+    texto: `<p>Normaliza título e corpo uma vez só. O <code>full</code> junta os dois, para que termos sejam procurados no post inteiro.</p><p><code>now</code> é um parâmetro opcional: em produção é a hora atual; nos testes, um horário fixo. Isso é <b>injeção de dependência</b> do relógio.</p><p>Repare que o código não para no primeiro motivo de rejeição: ele junta <b>todos</b> em <code>rejections</code>, o que ajuda muito a calibrar regras.</p>`,
+    ver: [C("10-padroes.html#di", "injeção de dependência")] },
+  { at: "# 1. Portões rápidos", titulo: "Camada 1: portões rápidos",
+    texto: `<p>Verificações baratas: idade, autor bloqueado, NSFW, reply, flair. <code>too_old</code> fica guardado à parte porque o pipeline usa essa informação para decidir não gravar o post.</p><p><code>timedelta(hours=…)</code> representa uma duração; subtrair datas dá um <code>timedelta</code>.</p>` },
+  { at: "# 2. Lista negativa", titulo: "Camada 2: lista negativa",
+    texto: `<p>Uma list comprehension com filtro: “para cada termo negativo, se a regex encontrar algo no texto, guarde o texto do termo”. Mostra no máximo três no motivo.</p>`,
+    ver: [C("05-fluxo.html#comprehension", "comprehensions")] },
+  { at: "# 3. Guarda de idioma", titulo: "Camada 3: idioma",
+    texto: `<p>Primeiro tenta o palpite por stopwords. Se não houver evidência, usa as tags de idioma que o próprio post declara (o Bluesky manda <code>langs</code>). O <code>or</code> escolhe o primeiro que não for <code>None</code>.</p>` },
+  { at: "# 4. must_match", titulo: "Camada 4: grupos obrigatórios",
+    texto: `<p>Para cada grupo, busca os termos e corta em <code>max_hits_per_group</code> com <code>[: r.max_hits_per_group]</code>. Grupo sem nenhum acerto vira motivo de rejeição. Os pontos já entram no <code>score</code>.</p>` },
+  { at: "# 5. Intenção", titulo: "Camada 5: intenção", texto: `<p>Mesma ideia, mas exige uma quantidade mínima de termos (<code>min_intent_hits</code>).</p>` },
+  { at: "# 6. Sinais e penalidades", titulo: "Camada 6: pontuação final",
+    texto: `<p>Sinais têm teto: <code>min(soma, signal_cap)</code>. Sem isso, um post cheio de “?” ganharia pontos demais. Penalidades subtraem. <code>round(score, 2)</code> evita números como 5.999999 causados por aritmética de ponto flutuante.</p>` },
+  { at: "return MatchResult(", titulo: "Devolvendo o veredito", texto: `<p><code>accepted=not rejections</code>: lista vazia é falsa, então “aceito” é simplesmente “nenhum motivo para rejeitar”.</p>` },
+  { at: "def _hits(", titulo: "_hits: sem contar duas vezes o mesmo trecho",
+    texto: `<p>O algoritmo mais esperto do arquivo:</p><ul><li>Acha todos os termos que casam e guarda a posição (<code>match.span()</code>).</li><li>Ordena do mais pesado para o mais leve; em empate, o trecho mais longo primeiro (<code>key=lambda …</code> com sinais negativos para ordem decrescente).</li><li>Percorre a lista e pula qualquer termo cujo trecho esteja <b>dentro</b> de um já aceito.</li></ul><p>Resultado: em “alternativa ao linktree”, só o termo de peso 4 pontua, e não também “linktree” (peso 2).</p>`,
+    ver: [C("05-fluxo.html#sorted", "sorted com key"), C("11-decisoes.html#sobreposicao", "por que essa regra")] },
+  { at: "def _language_from_tags(", titulo: "Idioma pelas tags",
+    texto: `<p>Uma <b>set comprehension</b> pega a parte antes do hífen (<code>pt-BR</code> → <code>pt</code>). Só confia se houver exatamente um idioma; <code>bases.pop()</code> tira o único elemento do conjunto.</p>` },
+);
+
+/* ======================================================================= */
+N["i18n.py"] = {
+  resumo: `<p><b>i18n</b> é abreviação de <i>internationalization</i> (i + 18 letras + n). Aqui ficam os textos fixos dos alertas em português e inglês.</p>`,
+  blocos: [
+    { at: "LABELS: dict[str, dict[str, str]]", titulo: "Dicionário de dicionários",
+      texto: `<p>A anotação diz tudo: um dicionário cujas chaves são idiomas e cujos valores são outros dicionários de texto para texto. <code>LABELS["pt"]["origin"]</code> → “Origem”.</p><p>Textos como <code>"ThreadPulse · {instance} · …"</code> têm um marcador que é preenchido depois com <code>.format(instance=…)</code>.</p>`,
+      ver: [C("02-tipos.html#colecoes", "dicionários")] },
+    { at: "TIER_EMOJI", titulo: "Emojis das faixas", texto: `<p>Mapeia a faixa calculada no <code>MatchResult.tier</code> para o emoji do alerta.</p>` },
+    { at: "def labels(", titulo: "Função de acesso",
+      texto: `<p><code>LABELS.get(locale, LABELS["en"])</code>: se pedirem um idioma que não existe, cai no inglês em vez de dar <code>KeyError</code>. Uma função pequena como esta esconde o dicionário do resto do código, que nunca acessa <code>LABELS</code> direto.</p>` },
+  ],
+};
+
+/* ======================================================================= */
+N["http.py"] = {
+  resumo: `<p>Um <b>único cliente HTTP</b> para tudo: Bluesky, Reddit e Discord. Concentrar aqui timeouts, tentativas, espera entre chamadas e leitura de limites de uso faz cada coletor ficar simples e garante que o bot seja “educado” com APIs gratuitas.</p>`,
+  blocos: [
+    { at: '"""Cliente HTTP', titulo: "Responsabilidades", texto: `<p>A docstring lista cinco responsabilidades. Vale reler depois de terminar o arquivo e conferir onde cada uma foi implementada.</p>` },
+    { at: "import logging", titulo: "Imports",
+      texto: `<p><code>requests</code> é o único pacote de terceiros aqui. <code>email.utils.parsedate_to_datetime</code> parece estranho, mas é a função padrão para ler datas no formato de cabeçalho HTTP (que veio do e-mail). <code>from . import __version__</code> pega a versão do <code>__init__.py</code>.</p>`,
+      ver: [C("08-biblioteca.html#requests", "requests")] },
+    { at: "log = logging.getLogger", titulo: "Logger do módulo",
+      texto: `<p><code>__name__</code> vale <code>"threadpulse.http"</code>. Cada módulo ter seu logger permite, por exemplo, ver só os logs de HTTP com nível DEBUG.</p>`,
+      ver: [C("08-biblioteca.html#logging", "logging")] },
+    { at: "class HttpError(Exception):", titulo: "Uma família de erros",
+      texto: `<p><code>HttpError</code> é a mãe; as cinco filhas representam situações com tratamento diferente: 403 (bloqueado), 401 (credencial), 404, 429 e falha de rede. Quem chama pode capturar só o que importa: <code>except BlockedError</code> para parar a fonte, <code>except HttpError</code> para pegar todas.</p><p>As subclasses só têm docstring, sem corpo: herdam tudo e servem como “etiquetas”.</p>`,
+      ver: [C("06-erros.html#propria", "hierarquia de exceções")] },
+    { at: "_WEBHOOK_TOKEN", titulo: "Esconder segredos dos logs",
+      texto: `<p>A URL de webhook do Discord contém um token que dá acesso ao canal. <code>redact</code> troca o token por <code>***</code>. Toda mensagem de erro usa <code>safe_url</code>, então o segredo nunca aparece no log do GitHub Actions, que é público em repo público.</p>` },
+    { at: "class HttpSettings:", titulo: "Configurações com padrão", texto: `<p>Dataclass congelada com valores padrão sensatos. O <code>config.py</code> cria uma com os valores do YAML.</p>` },
+    { at: "class HttpClient:", titulo: "Construtor com dependências injetáveis",
+      texto: `<p>Depois do <code>*</code>, os parâmetros só podem ser passados pelo nome (<b>keyword-only</b>).</p><p><code>sleep</code>, <code>monotonic</code> e <code>wall_clock</code> recebem <b>funções</b>. Em produção são as do módulo <code>time</code>; nos testes, o <code>conftest.py</code> passa <code>sleeps.append</code>, que só anota quanto tempo o código <i>teria</i> esperado. Os testes de retry rodam instantaneamente.</p><p><code>requests.Session</code> reaproveita conexões, o que deixa várias chamadas ao mesmo host mais rápidas.</p>`,
+      ver: [C("03-funcoes.html#primeira-classe", "funções como valores"), C("12-testes.html#fakes", "fakes nos testes")] },
+    { at: "def set_min_interval(", titulo: "Intervalo mínimo por host",
+      texto: `<p><code>urlsplit(url).netloc</code> extrai o host (<code>api.bsky.app</code>). Guarda o maior intervalo pedido para aquele host.</p>` },
+    { at: "def _throttle(", titulo: "Esperar a vez",
+      texto: `<p>Calcula quanto falta até a próxima chamada permitida e dorme esse tempo. Se a espera for absurda (maior que <code>max_wait_seconds</code>), desiste com erro em vez de travar a execução do Actions por uma hora.</p><p>Usa <code>monotonic</code>, e não o relógio comum, porque o monotônico nunca volta no tempo (o relógio do sistema pode ser ajustado).</p>` },
+    { at: "def _respect_rate_headers(", titulo: "Ler a cota da API",
+      texto: `<p>Muitas APIs avisam quantas chamadas restam (<code>x-ratelimit-remaining</code>). Quando chega a zero, agenda a próxima chamada para depois do reset. É ser educado antes de levar um 429.</p>` },
+    { at: "def _backoff(", titulo: "Backoff exponencial com jitter",
+      texto: `<p>Espera 2 s, 4 s, 8 s… (<code>2**attempt</code>) mais um valor aleatório de até 1 s. O aleatório (<b>jitter</b>) evita que vários clientes tentem de novo no mesmo instante.</p>` },
+    { at: "def request(", titulo: "request: o laço de tentativas",
+      texto: `<p><code>for attempt in range(max_retries + 1)</code>: com 3 tentativas extras, são até 4 chamadas. <code>final</code> marca a última.</p>` },
+    { at: "self._throttle(host)", titulo: "Rede caiu?",
+      texto: `<p>Erros de conexão e timeout viram <code>NetworkError</code>. Se não for a última tentativa, espera o backoff e <code>continue</code> volta ao topo do laço.</p><p><code>raise … from exc</code> preserva o erro original como causa, o que ajuda a depurar.</p>`,
+      ver: [C("06-erros.html#raise-from", "raise from")] },
+    { at: "self._respect_rate_headers(host, resp)", titulo: "429 e 5xx: tentar de novo",
+      texto: `<p>429 (muitas chamadas) e erros 5xx (problema do servidor) são temporários, então vale tentar de novo. No 429, a própria API costuma dizer quanto esperar (<code>Retry-After</code>); se não disser, usa o backoff.</p>` },
+    { at: "if status >= 400:", titulo: "4xx: não adianta insistir",
+      texto: `<p>Erros 4xx são “culpa do pedido”: repetir não muda nada. Um dicionário escolhe a classe de erro pelo status, com <code>HttpError</code> como padrão. É um jeito compacto de evitar uma escada de <code>if/elif</code>.</p>` },
+    { at: "def get_json(", titulo: "Atalhos", texto: `<p>Três métodos pequenos para os casos comuns. <code>**kwargs</code> repassa qualquer argumento nomeado (params, headers) para <code>request</code>.</p>`, ver: [C("03-funcoes.html#kwargs", "**kwargs")] },
+    { at: "def _snippet(", titulo: "Funções auxiliares",
+      texto: `<p>Funções de módulo (fora da classe) para ler cabeçalhos. <code>_reset_after</code> lida com uma bagunça real: cada API manda o reset num formato (segundos ou data epoch). Valores acima de 1e9 são tratados como epoch, um truque simples e eficaz.</p>` },
+    { at: "def _retry_after(", titulo: "Quanto esperar?",
+      texto: `<p>Tenta, em ordem: o cabeçalho <code>Retry-After</code> em segundos, o mesmo cabeçalho como data, o campo <code>retry_after</code> no corpo JSON (Discord) e, por fim, os cabeçalhos de reset. <code>try/except</code> aninhados implementam essas alternativas.</p>` },
+  ],
+};
+
+/* ======================================================================= */
+N["collectors/base.py"] = {
+  resumo: `<p>O <b>contrato</b> que toda fonte de posts precisa cumprir. Define uma classe abstrata <code>Collector</code>: ela diz <i>o que</i> um coletor faz, e cada subclasse (Bluesky, Reddit, replay) diz <i>como</i>.</p>`,
+  blocos: [
+    { at: '"""Contrato comum', titulo: "Como adicionar uma rede", texto: `<p>A docstring é um mini-tutorial: crie uma subclasse, implemente três métodos e registre. Nada mais no projeto muda.</p>` },
+    { at: "from abc import", titulo: "Imports e TYPE_CHECKING",
+      texto: `<p><code>TYPE_CHECKING</code> é <code>False</code> quando o programa roda e <code>True</code> só para ferramentas de checagem de tipos. O import dentro do <code>if</code> serve só para anotações. O comentário explica o motivo: <code>config.py</code> importa este módulo, então importar <code>config</code> aqui criaria um <b>import circular</b>.</p>`,
+      ver: [C("02-tipos.html#type-checking", "TYPE_CHECKING")] },
+    { at: "class SettingsError(ValueError):", titulo: "Erro de configuração da fonte", texto: `<p>Os coletores levantam este erro; o <code>config.py</code> captura e acrescenta o caminho do campo (<code>collectors.bluesky: …</code>).</p>` },
+    { at: "class CollectResult:", titulo: "Resultado com posts e erros",
+      texto: `<p>Em vez de levantar exceção na primeira falha, o coletor devolve o que conseguiu <b>e</b> a lista de erros. Uma busca que falha não apaga os posts das outras buscas.</p>`,
+      ver: [C("06-erros.html#fail-soft", "falhar suavemente")] },
+    { at: "def utcnow(", titulo: "O relógio padrão", texto: `<p>Uma função de uma linha que existe só para poder ser trocada nos testes.</p>` },
+    { at: "class Collector(ABC):", titulo: "A classe abstrata",
+      texto: `<p>Herdar de <code>ABC</code> permite marcar métodos como <code>@abstractmethod</code>. Uma subclasse que não implementar <code>collect</code> nem pode ser instanciada: o Python reclama na hora, e não no meio da execução.</p><p><code>ClassVar</code> indica atributos da <b>classe</b> (iguais para todas as instâncias), como o nome “bluesky”.</p><p><code>{**self.SETTINGS_DEFAULTS, **settings}</code> junta dois dicionários; em chaves repetidas, vale o da direita. É o jeito de aplicar “padrões + o que o usuário configurou”.</p>`,
+      ver: [C("04-classes.html#abc", "ABC e abstractmethod"), C("10-padroes.html#strategy", "Strategy")] },
+    { at: "def validate_settings(", titulo: "Validação como método de classe",
+      texto: `<p>Validar acontece ao ler a config, antes de existir qualquer coletor, por isso é <code>@classmethod</code>. A implementação padrão só aplica os padrões; as subclasses sobrescrevem com checagens de verdade.</p>` },
+    { at: "def collect(", titulo: "O método que toda fonte implementa",
+      texto: `<p>A docstring faz uma promessa importante: <b>nunca levanta por falha de rede</b>. O pipeline conta com isso.</p>` },
+    { at: "# -- helpers de validação", titulo: "Validadores reutilizáveis",
+      texto: `<p>Funções pequenas usadas pelos coletores. Repare em <code>isinstance(value, bool)</code> antes de checar int: em Python, <code>True</code> é um <code>int</code> (vale 1)! Sem essa checagem, <code>limit: true</code> no YAML passaria como 1.</p>`,
+      ver: [C("02-tipos.html#basicos", "bool é int")] },
+  ],
+};
+
+N["collectors/replay.py"] = {
+  resumo: `<p>O coletor mais simples: lê posts de um arquivo JSON. Serve para a demo sem internet, para calibrar regras e para o CI. Bom para entender o contrato sem a complicação de uma API real.</p>`,
+  blocos: [
+    { at: '"""Coletor de replay', titulo: "Formato do arquivo", texto: `<p>A docstring documenta cada campo aceito. <code>age_minutes</code> é relativo a agora, então a demo sempre tem posts “recentes”.</p>` },
+    { at: "class ReplayCollector(Collector):", titulo: "Construtor próprio",
+      texto: `<p>Diferente dos outros, não chama <code>super().__init__</code>: não precisa de cliente HTTP. Define na mão os atributos que o resto do código espera (<code>settings</code>, <code>clock</code>).</p><p>Lê o JSON já no construtor: se o arquivo estiver errado, o erro aparece antes de qualquer coleta.</p>` },
+    { at: "def collect(", titulo: "Converter cada item em Post",
+      texto: `<p><code>item.get("campo", padrão)</code> em todo lugar: o arquivo pode omitir quase tudo. O <code>or</code> na data: se <code>created_at</code> não existir ou for inválido, calcula a partir de <code>age_minutes</code>.</p><p>O campo <code>instances</code> permite dizer que um exemplo só vale para a instância EN, por exemplo.</p>` },
+  ],
+};
+
+N["collectors/bluesky.py"] = {
+  resumo: `<p>A fonte ao vivo do bot. Busca posts recentes no Bluesky pela API pública do AT Protocol, com login opcional por senha de app. Mostra como lidar com autenticação, tokens que expiram e falhas que devem parar a fonte inteira.</p>`,
+  blocos: [
+    { at: '"""Coletor Bluesky', titulo: "Docstring com o manual de uso", texto: `<p>Explica os três modos de autenticação e por que a senha de app é recomendada: a busca anônima pode ser bloqueada a partir de IPs de nuvem, como os do Actions.</p>` },
+    { at: "from ..http import", titulo: "Imports com dois pontos",
+      texto: `<p><code>..http</code> sobe um nível: do pacote <code>collectors</code> para <code>threadpulse</code>. Os parênteses permitem quebrar uma lista longa de imports em várias linhas.</p>`,
+      ver: [C("01-projeto.html#imports", "imports relativos")] },
+    { at: "NSFW_LABELS", titulo: "Rótulos de conteúdo adulto", texto: `<p>O Bluesky marca posts com rótulos de moderação. Qualquer um destes faz o post contar como NSFW.</p>` },
+    { at: "class BlueskyCollector(Collector):", titulo: "Padrões da fonte", texto: `<p><code>SETTINGS_DEFAULTS</code> vale para o coletor inteiro; <code>SOURCE_DEFAULTS</code>, para cada instância. <code>lang: None</code> significa “use o idioma da instância”.</p>` },
+    { at: "def __init__(", titulo: "Construtor",
+      texto: `<p>Chama o construtor da mãe e depois lê as credenciais. Os parâmetros <code>handle</code> e <code>app_password</code> existem para os testes; em produção vêm das variáveis de ambiente.</p><p><code>handle if handle is not None else …</code>: usa <code>is not None</code> e não só <code>if handle</code>, para que um texto vazio passado de propósito seja respeitado.</p><p>Os tokens começam como <code>None</code> e o login só acontece na primeira busca (<b>preguiçoso</b>).</p>` },
+    { at: "def validate_settings(", titulo: "Validação com walrus",
+      texto: `<p><code>if bad := unknown_keys(…)</code> é o operador <b>morsa</b> (<code>:=</code>): atribui e testa na mesma linha. Equivale a calcular <code>bad</code> numa linha e fazer <code>if bad:</code> na seguinte.</p>`,
+      ver: [C("05-fluxo.html#walrus", "operador :=")] },
+    { at: "def uses_auth(", titulo: "Decidir se usa login",
+      texto: `<p>Uma propriedade com uma regra de negócio clara: usa login se o modo for <code>app_password</code>, ou se for <code>auto</code> e houver credenciais. O <code>check-config</code> também usa esta propriedade.</p>` },
+    { at: "def _login(", titulo: "Criar sessão",
+      texto: `<p>Manda handle e senha para <code>createSession</code> e guarda dois tokens JWT: o de acesso (curto) e o de renovação (longo). <code>data.get("refreshJwt")</code> tolera respostas sem ele.</p>` },
+    { at: "def _refresh(", titulo: "Renovar sessão", texto: `<p>Tenta renovar com o token de refresh; se falhar, faz login de novo. A atribuição dupla <code>a, b = x, y</code> atualiza os dois tokens de uma vez.</p>` },
+    { at: "def collect(", titulo: "collect: preparar a busca",
+      texto: `<p>Se a fonte já foi desativada nesta execução, devolve vazio na hora. <code>since</code> usa o <code>max_age_hours</code> da instância, então a API nem manda posts velhos demais.</p>` },
+    { at: "for query in src[\"queries\"]:", titulo: "Dois tipos de falha",
+      texto: `<p>Aqui está uma decisão de design importante:</p><ul><li>Bloqueio, credencial, rede ou limite de uso afetam <b>todas</b> as buscas: grava o motivo, sai do laço com <code>break</code> e não martela a API.</li><li>Qualquer outro erro HTTP afeta <b>só aquela busca</b>: anota e segue com <code>continue</code>.</li></ul><p>A ordem dos <code>except</code> importa: o mais específico vem primeiro.</p>`,
+      ver: [C("06-erros.html#try", "ordem dos except")] },
+    { at: "def _search(", titulo: "_search: anônimo ou autenticado",
+      texto: `<p>Sem login, chama o AppView público. Um 403 é capturado e relançado com uma mensagem que explica <b>o que fazer</b>, muito mais útil que “HTTP 403”.</p>` },
+    { at: "if not self._access_jwt:", titulo: "Token expirado? Renova e tenta uma vez",
+      texto: `<p>Se a resposta indicar token expirado, renova e repete a chamada uma única vez. Se não for problema de token, <code>raise</code> sozinho relança o mesmo erro.</p>` },
+    { at: "def parse_post(", titulo: "parse_post: API → Post",
+      texto: `<p>Programação defensiva: <code>view.get("author") or {}</code> garante um dicionário mesmo se o campo vier <code>null</code>. Sem uri ou autor, descarta.</p><p><code>uri.rsplit("/", 1)[-1]</code> pega o último pedaço da URI, que é o id curto do post usado no link.</p>` },
+    { at: "created = parse_iso(", titulo: "Desconfiar da data do cliente",
+      texto: `<p><code>createdAt</code> é informado pelo aplicativo de quem postou e pode estar errado. <code>indexedAt</code> é do servidor. Se a data do cliente estiver mais de 5 minutos no futuro, vale a do servidor.</p>` },
+    { at: "labels = {", titulo: "Rótulos e montagem do Post",
+      texto: `<p>Uma set comprehension junta os rótulos do post e do autor. <code>labels &amp; NSFW_LABELS</code> é a <b>interseção</b> de conjuntos: se tiver algum em comum, é NSFW.</p><p><code>"reply" in record</code>: o post é resposta se o registro tiver o campo <code>reply</code>.</p>`,
+      ver: [C("02-tipos.html#colecoes", "operações de conjunto")] },
+  ],
+};
+
+N["collectors/reddit.py"] = {
+  resumo: `<p>Coletor legado, desativado desde que o Reddit fechou o acesso gratuito em 2026. Continua no projeto como exemplo de <b>segunda implementação</b> do mesmo contrato, e porque lê dois formatos: JSON e RSS (XML).</p>`,
+  blocos: [
+    { at: '"""Coletor Reddit', titulo: "Por que mantê-lo", texto: `<p>A docstring registra a história e justifica a decisão. Esse tipo de contexto é ouro para quem lê o código meses depois.</p>`, ver: [C("11-decisoes.html#reddit", "decisão: multi-fonte")] },
+    { at: "import xml.etree.ElementTree as ET", titulo: "XML com apelido", texto: `<p><code>import … as ET</code> dá um nome curto para um módulo de nome longo. É a convenção da comunidade para este módulo.</p>`, ver: [C("08-biblioteca.html#xml", "xml.etree")] },
+    { at: 'ATOM = "{http://www.w3.org/2005/Atom}"', titulo: "Constantes",
+      texto: `<p>O RSS do Reddit é Atom, que usa <b>namespace</b>: as tags se chamam <code>{http://…Atom}entry</code>. A constante evita repetir isso.</p><p><code>_TRAILER</code> remove o “submitted by /u/…” que o Reddit cola no fim de cada post. As flags <code>IGNORECASE | DOTALL</code> são combinadas com <code>|</code>.</p>` },
+    { at: "class RedditCollector(Collector):", titulo: "Padrões", texto: `<p><code>"enabled": False</code> já no padrão: mesmo se alguém esquecer de desativar na config, o Reddit fica desligado.</p>` },
+    { at: "def __init__(", titulo: "Cache entre instâncias", texto: `<p><code>_cache</code> guarda listagens já baixadas. Se PT-BR e EN pedirem o mesmo subreddit, a segunda leitura sai do cache.</p>` },
+    { at: "def validate_settings(", titulo: "Validação", texto: `<p>Note o mínimo de 2 segundos em <code>request_interval_seconds</code>: a regra de educação com a API está no validador.</p>` },
+    { at: "def validate_source(", titulo: "Normalizar entradas",
+      texto: `<p><code>removeprefix("r/")</code> aceita tanto <code>brdev</code> quanto <code>r/brdev</code>. Buscas podem ser texto simples ou <code>{query, subreddit}</code>; as duas formas viram o mesmo dicionário. Normalizar na entrada simplifica todo o resto.</p>` },
+    { at: "def build_requests(", titulo: "Montar as URLs",
+      texto: `<p><code>range(0, len(subs), size)</code> anda de 5 em 5 e <code>subs[i : i + size]</code> pega cada fatia. <code>"+".join</code> monta <code>r/a+b+c</code>: o Reddit aceita vários subreddits numa listagem só, economizando chamadas.</p>`,
+      ver: [C("05-fluxo.html#fatiamento", "fatiamento")] },
+    { at: "def collect(", titulo: "Coleta com tratamento por tipo de erro",
+      texto: `<p>Mesma filosofia do Bluesky: 403, rede e limite de uso param tudo; 404 e erros de parsing afetam só aquela listagem. Se <b>todas</b> derem 404, provavelmente o feed foi desligado, e o log diz isso.</p>` },
+    { at: "def parse_json(", titulo: "Ler o JSON do Reddit",
+      texto: `<p>Posts vêm em <code>data.children</code>, cada um com <code>kind == "t3"</code> (link/post). Posts fixados (<code>stickied</code>) são pulados. <code>created_utc</code> é epoch, convertido com <code>fromtimestamp(…, tz=timezone.utc)</code>.</p>` },
+    { at: "def parse_rss(", titulo: "Ler o RSS (XML)",
+      texto: `<p><code>root.findall(…entry)</code> percorre as entradas. <code>findtext</code> devolve o texto de uma tag ou <code>None</code>. O conteúdo vem em HTML, convertido com <code>html_to_text</code>.</p>` },
+  ],
+};
+
+N["collectors/__init__.py"] = {
+  resumo: `<p>Transforma a pasta <code>collectors/</code> em pacote e mantém o <b>registro</b> de fontes disponíveis.</p>`,
+  blocos: [
+    { at: "from .base import", titulo: "Reexportando", texto: `<p>Importar as classes aqui permite que o resto do código escreva <code>from .collectors import BlueskyCollector</code> sem saber em qual arquivo ela está.</p>` },
+    { at: "REGISTRY: dict[str, type[Collector]]", titulo: "O registro",
+      texto: `<p>Um dicionário de nome → <b>classe</b> (não instância: repare em <code>type[Collector]</code>). O <code>config.py</code> usa para validar e o <code>build_collectors</code> para criar. O replay não está aqui porque só é usado pelo <code>--replay</code>.</p>`,
+      ver: [C("10-padroes.html#registry", "Registry")] },
+    { at: "def build_collectors(", titulo: "Fábrica de coletores", texto: `<p>Percorre a config e cria só os coletores com <code>enabled: true</code>. <code>REGISTRY[name](http, settings)</code>: pega a classe e chama como função, criando a instância.</p>`, ver: [C("10-padroes.html#factory", "Factory")] },
+    { at: "__all__ = [", titulo: "API pública", texto: `<p><code>__all__</code> lista o que o pacote oferece para fora. Define o que <code>from collectors import *</code> traz e documenta a interface.</p>` },
+  ],
+};
+
+/* ======================================================================= */
+N["notifiers/base.py"] = {
+  resumo: `<p>O contrato dos notificadores, espelhando o dos coletores: uma classe abstrata com um único método, <code>send</code>.</p>`,
+  blocos: [
+    { at: '"""Contrato dos notificadores', titulo: "Imports", texto: `<p>Mesmo truque de <code>TYPE_CHECKING</code> do <code>collectors/base.py</code>: tipos importados só para anotação, evitando import circular.</p>` },
+    { at: "class NotifierDisabled(Exception):", titulo: "Erro definitivo",
+      texto: `<p>Diferente de uma falha temporária (que só devolve <code>False</code>), este erro diz “não adianta tentar mais nesta instância”: o webhook foi apagado, por exemplo.</p>`,
+      ver: [C("06-erros.html#fail-soft", "temporário × definitivo")] },
+    { at: "class Alert:", titulo: "Alert: tudo que o notificador precisa", texto: `<p>Junta instância, post e resultado num objeto só. O método <code>age</code> aceita um <code>now</code> opcional, de novo para facilitar testes.</p>` },
+    { at: "class Notifier(ABC):", titulo: "O contrato", texto: `<p><code>True</code> significa entregue; <code>False</code>, falha temporária. Com isso o pipeline decide se grava o post como notificado.</p>` },
+  ],
+};
+
+N["notifiers/console.py"] = {
+  resumo: `<p>O notificador do <code>--dry-run</code>: imprime o alerta no terminal em vez de mandar para o Discord. Por cumprir o mesmo contrato, o pipeline nem sabe que está em modo de teste.</p>`,
+  blocos: [
+    { at: '"""Notificador de terminal', titulo: "Imports", texto: `<p><code>TextIO</code> é o tipo de “algo onde dá para escrever texto”, como <code>sys.stdout</code> ou um arquivo aberto.</p>` },
+    { at: "class ConsoleNotifier(Notifier):", titulo: "Cores só quando faz sentido",
+      texto: `<p><code>stream.isatty()</code> diz se a saída é um terminal de verdade. Se você redirecionar para um arquivo (<code>&gt; log.txt</code>), as cores somem e o arquivo não fica cheio de códigos estranhos.</p><p><code>self.sent</code> guarda o que foi “enviado”, útil nos testes.</p>`,
+      ver: [C("10-padroes.html#null-object", "substituto do Discord")] },
+    { at: "def _c(", titulo: "Códigos ANSI", texto: `<p><code>\\033[1;36m</code> é uma sequência que o terminal entende como “negrito ciano”; <code>\\033[0m</code> volta ao normal.</p>` },
+    { at: "def send(", titulo: "Montando a saída", texto: `<p>Monta uma lista de linhas e imprime de uma vez com <code>"\\n".join</code>. <code>print(…, file=self.stream)</code> escreve no destino escolhido, não necessariamente na tela.</p>` },
+  ],
+};
+
+N["notifiers/discord.py"] = {
+  resumo: `<p>Monta o embed do alerta e o envia pelo webhook. Concentra as preocupações de segurança (menções, markdown, tamanho) e de entrega garantida.</p>`,
+  blocos: [
+    { at: '"""Notificador Discord', titulo: "Lista de garantias", texto: `<p>A docstring lista as cinco proteções implementadas. Uma checklist assim no topo ajuda quem revisa o código.</p>` },
+    { at: "WEBHOOK_RE", titulo: "Validar o formato do webhook",
+      texto: `<p>A regex aceita as variações oficiais (<code>canary.</code>, <code>ptb.</code>, <code>discordapp.com</code>, <code>/v10/</code>). Uma URL errada é detectada antes de qualquer envio.</p><p>As constantes de limite vêm da documentação do Discord: passar delas faz a API recusar a mensagem.</p>` },
+    { at: "def build_embed(", titulo: "build_embed: uma função pura",
+      texto: `<p>Recebe dados e devolve um dicionário, sem enviar nada. Por isso é fácil de testar: o teste chama e confere o dicionário.</p><p><code>L = labels(inst.locale)</code> escolhe os textos no idioma da instância.</p>`,
+      ver: [C("12-testes.html", "funções puras são fáceis de testar")] },
+    { at: "fields = [", titulo: "Os campos do embed", texto: `<p>Uma lista de dicionários, cada um com <code>name</code>, <code>value</code> e <code>inline</code> (lado a lado ou linha inteira). Campos opcionais (“por que casou”, engajamento) só entram se houver conteúdo.</p>` },
+    { at: "embed: dict[str, Any] = {", titulo: "Montagem final", texto: `<p>Campos como <code>description</code> e <code>author</code> só são adicionados se existirem, porque o Discord recusa campos vazios.</p>` },
+    { at: "def _fit_total(", titulo: "Respeitar o teto de 6000 caracteres",
+      texto: `<p>Uma função dentro de outra (<code>total</code>) calcula o tamanho somado. Se passar, encurta só a descrição, que é a parte menos importante.</p>`,
+      ver: [C("03-funcoes.html#closure", "funções aninhadas")] },
+    { at: "def build_payload(", titulo: "Payload com allowed_mentions",
+      texto: `<p><code>"allowed_mentions": {"parse": []}</code> é a proteção mais importante: mesmo que um post tenha <code>@everyone</code>, ninguém é notificado.</p>` },
+    { at: "class DiscordWebhookNotifier(Notifier):", titulo: "Validar ao criar",
+      texto: `<p>Se a URL não parecer um webhook, levanta <code>NotifierDisabled</code> já no construtor. Erro cedo é melhor que erro no meio do envio.</p>` },
+    { at: "def _post(", titulo: "Entrega confirmada",
+      texto: `<p><code>params={"wait": "true"}</code> faz o Discord só responder depois de gravar a mensagem. É isso que permite ao pipeline marcar o post como <code>notified</code> com segurança.</p><p>404 ou 401 significam webhook apagado: erro definitivo. Outros erros HTTP devolvem <code>False</code>, e o post volta na próxima execução.</p>` },
+  ],
+};
+
+/* ======================================================================= */
+N["storage.py"] = {
+  resumo: `<p>A memória do bot, num arquivo SQLite. Responde à pergunta “já vi este post nesta instância?” e guarda um histórico de execuções.</p>`,
+  blocos: [
+    { at: '"""Persistência', titulo: "Imports", texto: `<p><code>sqlite3</code> vem com o Python: o banco inteiro é um arquivo, sem servidor para instalar.</p>`, ver: [C("11-decisoes.html#sqlite", "por que SQLite")] },
+    { at: "SCHEMA_VERSION = 1", titulo: "Versão do esquema", texto: `<p>Um número que sobe sempre que a estrutura do banco mudar, para o código saber se precisa migrar.</p>` },
+    { at: "_SCHEMA = \"\"\"", titulo: "As tabelas em SQL",
+      texto: `<p><code>posts</code> tem chave primária <b>composta</b> <code>(instance_id, post_id)</code>: o mesmo post pode ser descartado na EN e virar alerta na PT-BR. <code>CHECK (status IN (…))</code> faz o próprio banco recusar status inválidos.</p><p>O índice em <code>processed_at</code> deixa rápida a limpeza por data.</p>`,
+      ver: [C("08-biblioteca.html#sqlite", "sqlite3")] },
+    { at: "class Store:", titulo: "A docstring explica as regras",
+      texto: `<p>Leia com atenção: posts com envio falho <b>não</b> são gravados, para serem tentados de novo. E no modo somente leitura, sem arquivo, usa um banco em memória para não criar a pasta <code>data/</code> à toa.</p>` },
+    { at: "def __init__(", titulo: "Conectar",
+      texto: `<p><code>mkdir(parents=True, exist_ok=True)</code> cria a pasta e as pastas-mãe, sem erro se já existirem. <code>row_factory = sqlite3.Row</code> faz as linhas se comportarem como dicionários: <code>row["title"]</code>.</p>` },
+    { at: "def _migrate(", titulo: "Migração simples",
+      texto: `<p><code>PRAGMA user_version</code> é um número que o SQLite guarda no próprio arquivo. Se for menor que a versão do código, cria as tabelas e atualiza o número.</p>` },
+    { at: "def __enter__(", titulo: "Gerenciador de contexto",
+      texto: `<p><code>__enter__</code> e <code>__exit__</code> permitem usar <code>with Store(...) as store:</code>. Ao sair do bloco, mesmo por erro, <code>__exit__</code> fecha a conexão.</p>`,
+      ver: [C("04-classes.html#context-manager", "with e context managers")] },
+    { at: "def is_seen(", titulo: "Já vi?",
+      texto: `<p>Os <code>?</code> no SQL são <b>parâmetros</b>: o sqlite3 encaixa os valores de forma segura. Nunca monte SQL com f-string usando dados de fora; isso abre espaço para <i>SQL injection</i>.</p>` },
+    { at: "def record(", titulo: "Gravar com upsert protegido",
+      texto: `<p><code>ON CONFLICT … DO UPDATE</code> é um <b>upsert</b>: insere, ou atualiza se a chave já existir. O detalhe genial está no <code>WHERE posts.status != 'notified'</code>: um post já notificado nunca é sobrescrito, nem por um descarte posterior.</p>` },
+    { at: "def prune(", titulo: "Limpeza por retenção", texto: `<p>Apaga registros mais antigos que <code>retention_days</code>. Importante no Actions, onde o banco vai e volta do cache a cada execução: arquivo menor é transferência mais rápida.</p>` },
+    { at: "def record_run(", titulo: "Histórico de execuções", texto: `<p>Uma linha por execução real, com os totais. <code>int(dry_run)</code> porque o SQLite não tem tipo booleano.</p>` },
+    { at: "def stats(", titulo: "Consultas do comando stats", texto: `<p>Três consultas, cada uma virando lista de dicionários com <code>dict(row)</code>. <code>GROUP BY</code> conta posts por instância, fonte e status.</p>` },
+  ],
+};
+
+/* ======================================================================= */
+N["config.py"] = {
+  resumo: `<p>Lê o <code>config.yaml</code>, valida cada campo e monta objetos tipados (<code>AppConfig</code>, <code>InstanceConfig</code>, <code>Rules</code>). Depois deste arquivo, o resto do código nunca mais olha para o YAML cru.</p><p>O destaque são as mensagens de erro: sempre dizem o caminho exato do campo errado.</p>`,
+  blocos: [
+    { at: '"""Carregamento e validação', titulo: "Princípio do projeto", texto: `<p>“Nada de regra fica no código”: tudo que muda com o uso (termos, pesos, canais) vive na config. Segredos ficam fora, referenciados por nome.</p>`, ver: [C("11-decisoes.html#segredos", "segredos por nome")] },
+    { at: "import yaml", titulo: "Imports", texto: `<p><code>yaml</code> vem do pacote PyYAML. Os imports do próprio projeto mostram as dependências: config conhece coletores, HTTP, matching e texto.</p>` },
+    { at: "class ConfigError(Exception):", titulo: "Erro próprio e padrões das regras",
+      texto: `<p><code>DEFAULT_RULES</code> é a base sobre a qual <code>defaults.rules</code> e as regras da instância são aplicadas. <code>ADDITIVE_RULE_KEYS</code> lista as três chaves que são <b>somadas</b> em vez de sobrescritas.</p>` },
+    { at: "_TOP_KEYS = {", titulo: "Chaves conhecidas", texto: `<p>Conjuntos com as chaves válidas de cada seção. Uma chave fora deles gera aviso: é assim que <code>max_scor: 6</code> (erro de digitação) não passa despercebido.</p>` },
+    { at: "class DiscordConfig:", titulo: "Objetos de configuração",
+      texto: `<p>Várias dataclasses congeladas, uma por seção. Usar objetos em vez de dicionários dá autocompletar no editor e erros claros: <code>config.discord.max_alerts</code> com nome errado falha na hora.</p>` },
+    { at: "class InstanceConfig:", titulo: "Instância e o webhook preguiçoso",
+      texto: `<p><code>webhook_url</code> é uma propriedade que lê a variável de ambiente <b>quando é pedida</b>. A config guarda só o nome da variável; o segredo nunca fica no objeto.</p>` },
+    { at: "class AppConfig:", titulo: "A config inteira", texto: `<p>O método <code>instance(id)</code> procura uma instância e, se não achar, lista as que existem na mensagem de erro.</p>` },
+    { at: "def load_config(", titulo: "Ler o arquivo",
+      texto: `<p><code>yaml.safe_load</code> e não <code>yaml.load</code>: a versão segura não executa código embutido no YAML. Separar <code>load_config</code> (arquivo) de <code>parse_config</code> (dados) permite testar com dicionários, sem arquivo.</p>` },
+    { at: "def parse_config(", titulo: "parse_config: seção por seção",
+      texto: `<p>Cada seção segue o mesmo ritmo: garantir que é um mapa, avisar chaves desconhecidas e validar cada valor com limites. <code>root.get("http") or {}</code> torna a seção inteira opcional.</p><p>Variáveis de ambiente como <code>THREADPULSE_USER_AGENT</code> e <code>THREADPULSE_DB</code> têm prioridade sobre o arquivo.</p>` },
+    { at: "# collectors", titulo: "Validar coletores pelo registro",
+      texto: `<p>O config não conhece as regras de cada fonte: pede ao <code>REGISTRY</code> que cada coletor valide a própria configuração. Para adicionar uma fonte, não precisa mexer aqui.</p>` },
+    { at: "# defaults + instances", titulo: "Instâncias", texto: `<p><code>enumerate</code> dá o índice, usado nas mensagens (<code>instances[1]</code>). Um <code>set</code> detecta ids repetidos.</p>` },
+    { at: "def _parse_instance(", titulo: "Uma instância",
+      texto: `<p>Valida o id com regex, normaliza o idioma (<code>pt-BR</code> → <code>pt</code>) e confere que <code>webhook_env</code> é um <b>nome</b> de variável em maiúsculas, não uma URL colada por engano.</p>` },
+    { at: "def _parse_rules(", titulo: "Mesclar regras",
+      texto: `<p>Três camadas de dicionário: padrões do código, <code>defaults.rules</code> e regras da instância. <code>update</code> sobrescreve; as listas aditivas são concatenadas com <code>+</code>.</p>` },
+    { at: "def _parse_terms(", titulo: "Três formatos de termo",
+      texto: `<p>Aceita mapa, lista de textos e lista de objetos, e transforma tudo numa lista única de <code>(texto, peso, onde)</code>. Detecta termos repetidos comparando a versão normalizada.</p>` },
+    { at: "def _parse_color(", titulo: "Cor", texto: `<p><code>int("22C55E", 16)</code> converte hexadecimal em número, que é o formato que o Discord espera.</p>` },
+    { at: "def _replace(", titulo: "Copiar com mudança", texto: `<p><code>dataclasses.replace</code> cria uma cópia de um objeto congelado com alguns campos trocados. É o jeito de “alterar” algo imutável.</p>` },
+    { at: "class _Validator:", titulo: "_Validator: validação reutilizável",
+      texto: `<p>Um objeto que junta avisos e oferece métodos de checagem (<code>mapping</code>, <code>integer</code>, <code>boolean</code>…). Cada um recebe o <code>where</code>, o caminho do campo, e por isso todas as mensagens são precisas.</p>` },
+  ],
+};
+
+/* ======================================================================= */
+N["pipeline.py"] = {
+  resumo: `<p>O <b>maestro</b>: chama os coletores, deduplica, avalia, prioriza, notifica e grava. Não sabe nada de Bluesky, YAML ou Discord: só conversa com os contratos. Se você entender este arquivo, entende o bot.</p>`,
+  blocos: [
+    { at: '"""Orquestra', titulo: "O fluxo numa linha", texto: `<p>coletar → deduplicar → avaliar → priorizar → notificar → gravar.</p>`, ver: [C("09-arquitetura.html#fluxo", "fluxo de uma execução")] },
+    { at: "NotifierFactory = Callable", titulo: "Apelido de tipo", texto: `<p>Dá nome a um tipo complicado: “uma função que recebe uma instância e devolve um Notifier”. Melhora a leitura das assinaturas.</p>` },
+    { at: "class InstanceStats:", titulo: "Contadores", texto: `<p>Números de uma instância numa execução. Viram o resumo do log e a tabela do GitHub Actions.</p>` },
+    { at: "class RunStats:", titulo: "Totais calculados",
+      texto: `<p><code>totals</code> soma os contadores de todas as instâncias com uma dict comprehension e <code>getattr(s, k)</code>, que lê um atributo pelo nome guardado em texto.</p><p><code>collection_failed</code> vira o código de saída 2.</p>` },
+    { at: "class Pipeline:", titulo: "Tudo chega pronto pelo construtor",
+      texto: `<p>O pipeline não cria seus coletores, banco nem notificadores: recebe prontos. Isso é <b>injeção de dependência</b>, e é o que permite ao teste passar um coletor falso e um notificador que só anota.</p><p>Um <code>RuleEngine</code> é criado por instância, uma vez só.</p>`,
+      ver: [C("10-padroes.html#di", "injeção de dependência")] },
+    { at: "def run(", titulo: "run: todas as instâncias", texto: `<p>Pula instâncias desativadas ou fora do filtro <code>-i</code>. No fim, fora do dry-run, limpa o banco e registra a execução.</p>` },
+    { at: "def _run_instance(", titulo: "_run_instance: avaliar",
+      texto: `<p>Ordena por data e pula os já vistos. Cada post novo é avaliado. Descartados vão para o banco, <b>exceto os velhos</b>: eles saem sozinhos da janela das fontes, então gravar seria desperdício.</p>` },
+    { at: "st.matched = len(candidates)", titulo: "Priorizar e limitar",
+      texto: `<p>Ordena por pontuação decrescente (<code>-score</code>) e, em empate, pelo mais antigo. Corta em <code>max_alerts</code>; o excedente fica para a próxima execução, porque não foi gravado.</p>` },
+    { at: "def _collect(", titulo: "_collect: isolando falhas",
+      texto: `<p>O <code>try/except Exception</code> em volta de cada coletor é uma rede de segurança: mesmo um bug num coletor não derruba os outros. <code>log.exception</code> registra o erro com o rastro completo.</p><p><code>unique.setdefault(post.id, post)</code> guarda só a primeira ocorrência de cada id: é a deduplicação entre buscas e fontes.</p>` },
+    { at: "def _deliver(", titulo: "_deliver: entregar e só então gravar",
+      texto: `<p>O post só é gravado como <code>notified</code> se <code>send</code> devolver <code>True</code>. Se o notificador declarar erro definitivo, todos os restantes contam como falha e o laço para.</p><p>Essa ordem (enviar, depois gravar) garante entrega <b>pelo menos uma vez</b>.</p>`,
+      ver: [C("11-decisoes.html#entrega", "pelo menos uma vez")] },
+  ],
+};
+
+/* ======================================================================= */
+N["cli.py"] = {
+  resumo: `<p>A porta de entrada: transforma o que você digita no terminal em chamadas para o resto do código. É também onde as peças são <b>montadas</b>: aqui se cria o cliente HTTP, os coletores, o banco e o pipeline.</p>`,
+  blocos: [
+    { at: '"""Interface de linha de comando.', titulo: "Exemplos na docstring", texto: `<p>Uma lista de comandos reais logo no topo: a melhor documentação para quem abre o arquivo.</p>` },
+    { at: "import argparse", titulo: "Imports", texto: `<p>Este é o único módulo que importa quase todos os outros. Faz sentido: é aqui que tudo é conectado.</p>`, ver: [C("09-arquitetura.html#composicao", "raiz de composição")] },
+    { at: "EXIT_OK, EXIT_CONFIG", titulo: "Códigos de saída com nome", texto: `<p>Atribuição múltipla numa linha. Nomes em maiúsculas indicam constantes. <code>return EXIT_CONFIG</code> é muito mais claro que <code>return 1</code>.</p>` },
+    { at: "def build_parser(", titulo: "argparse: definindo comandos",
+      texto: `<p><code>add_subparsers</code> cria subcomandos (<code>run</code>, <code>explain</code>…), cada um com seus argumentos. <code>action="store_true"</code> vira uma opção liga/desliga; <code>action="append"</code> permite repetir <code>-i</code>.</p><p>Os padrões de <code>--config</code> e <code>--log-level</code> vêm de variáveis de ambiente quando existem.</p>`,
+      ver: [C("08-biblioteca.html#argparse", "argparse")] },
+    { at: "def main(", titulo: "main: preparar e despachar",
+      texto: `<p>Configura logs, carrega o <code>.env</code> e a config. O dicionário <code>handlers</code> liga o nome do comando à função que o executa: <code>handlers[args.command](config, args)</code>. Funções guardadas em dicionário substituem uma longa cadeia de <code>if</code>.</p><p>Erros de configuração em qualquer comando são tratados num único lugar.</p>`,
+      ver: [C("10-padroes.html#dispatch", "tabela de despacho")] },
+    { at: "def cmd_run(", titulo: "cmd_run: montar as peças",
+      texto: `<p>Escolhe os coletores (replay ou reais) e confere que os webhooks existem antes de começar.</p>` },
+    { at: "console = ConsoleNotifier(", titulo: "A fábrica de notificadores",
+      texto: `<p><code>notifier_factory</code> é uma função definida dentro de outra. Ela “lembra” das variáveis de fora (<code>args</code>, <code>console</code>, <code>http</code>): isso é uma <b>closure</b>. O pipeline só chama a fábrica; quem decide entre terminal e Discord é a CLI.</p>`,
+      ver: [C("03-funcoes.html#closure", "closures"), C("10-padroes.html#factory", "Factory")] },
+    { at: "stop = threading.Event()", titulo: "O laço e o encerramento gentil",
+      texto: `<p><code>threading.Event</code> é uma bandeira. Ctrl+C liga a bandeira; <code>stop.wait(segundos)</code> espera até o tempo acabar <b>ou</b> a bandeira ser ligada. Assim o <code>--loop</code> sai na hora, sem esperar 20 minutos.</p><p><code>with Store(...)</code> garante que o banco é fechado no fim.</p>` },
+    { at: "def _report(", titulo: "Resumo no log e no Actions",
+      texto: `<p>Se a variável <code>GITHUB_STEP_SUMMARY</code> existir (só existe no Actions), escreve uma tabela em Markdown nesse arquivo, e ela aparece na página da execução. <code>*rows</code> espalha a lista dentro de outra lista.</p>` },
+    { at: "def _install_signal_handlers(", titulo: "Sinais do sistema", texto: `<p>SIGINT é o Ctrl+C; SIGTERM é o “por favor, encerre” que o sistema ou o Actions mandam. O <code>try</code> existe porque o Windows não tem SIGTERM.</p>`, ver: [C("08-biblioteca.html#signal", "signal e threading")] },
+    { at: "def cmd_explain(", titulo: "cmd_explain", texto: `<p>Cria um <code>Post</code> falso com o texto digitado e roda o motor de regras de verdade. É o mesmo cálculo que o <a href="../index.html#playground">playground</a> reproduz no navegador.</p>` },
+    { at: "def cmd_check_config(", titulo: "cmd_check_config", texto: `<p>Mostra a configuração de um jeito legível e aponta problemas de credencial e webhook sem enviar nada.</p>` },
+    { at: "def cmd_test_webhook(", titulo: "test-webhook e stats", texto: `<p>Comandos curtos que reutilizam as peças existentes: o notificador do Discord e o <code>Store</code> em modo leitura.</p>` },
+    { at: "def _setup_logging(", titulo: "Configurar logs", texto: `<p><code>getattr(logging, "INFO")</code> transforma o texto no nível correspondente. Os logs vão para <code>stderr</code>, deixando <code>stdout</code> livre para a saída do programa. O <code>urllib3</code> é silenciado porque fala demais.</p>` },
+    { at: "def _load_env(", titulo: "Carregar o .env",
+      texto: `<p>O import dentro da função torna o <code>python-dotenv</code> opcional. <code>override=False</code> garante que variáveis já definidas (como os secrets do Actions) vencem o arquivo.</p>`,
+      ver: [C("08-biblioteca.html#dotenv", "python-dotenv")] },
+  ],
+};

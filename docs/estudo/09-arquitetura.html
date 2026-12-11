@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>9. Arquitetura · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="Camadas, direção das dependências, fluxo de uma execução, raiz de composição e portas e adaptadores no ThreadPulse.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="09-arquitetura.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 3 · Capítulo 9</div>
+  <h1>Arquitetura</h1>
+  <p class="lead">Arquitetura é a resposta para “onde cada coisa fica e quem conversa com quem”. Um bom teste: dá para trocar o Bluesky pelo Mastodon, ou o Discord pelo Telegram, mexendo em um lugar só? No ThreadPulse, dá. Este capítulo mostra por quê.</p>
+  <div class="meta"><span>intermediário → avançado</span><span>~ 60 min</span></div>
+</header>
+<div class="goals"><b>Ao terminar, você vai saber:</b><ul>
+  <li>em que camadas o bot se divide e o que cada uma pode importar;</li>
+  <li>o caminho de um post do Bluesky até o Discord;</li>
+  <li>o que é uma raiz de composição;</li>
+  <li>como a ideia de “portas e adaptadores” aparece no projeto.</li>
+</ul></div>
+
+<section id="camadas">
+  <h2>As camadas</h2>
+  <div class="layers">
+    <div class="layer"><b>Entrada</b><span><code>cli.py</code>, <code>__main__.py</code>: lê argumentos, carrega config, monta as peças e escolhe o comando.</span></div>
+    <div class="arrow-down">↓</div>
+    <div class="layer"><b>Orquestração</b><span><code>pipeline.py</code>: a sequência coletar → avaliar → notificar → gravar. Não conhece nenhuma rede social.</span></div>
+    <div class="arrow-down">↓</div>
+    <div class="layer"><b>Domínio (o miolo)</b><span><code>models.py</code>, <code>matching.py</code>, <code>textutils.py</code>: o Post e as regras. Puro: sem rede, sem banco, sem arquivo.</span></div>
+    <div class="arrow-down">↕</div>
+    <div class="layer"><b>Contratos</b><span><code>collectors/base.py</code>, <code>notifiers/base.py</code>: o que uma fonte e um aviso precisam saber fazer.</span></div>
+    <div class="arrow-down">↕</div>
+    <div class="layer"><b>Adaptadores</b><span><code>bluesky.py</code>, <code>reddit.py</code>, <code>replay.py</code>, <code>discord.py</code>, <code>console.py</code>: falam com o mundo de fora e traduzem para os contratos.</span></div>
+    <div class="arrow-down">↕</div>
+    <div class="layer"><b>Infraestrutura</b><span><code>http.py</code>, <code>storage.py</code>, <code>config.py</code>, <code>i18n.py</code>: serviços técnicos usados pelos outros.</span></div>
+  </div>
+  <p>A regra que mantém isso organizado: <b>o miolo não importa as bordas</b>. O <code>matching.py</code> só importa <code>models</code> e <code>textutils</code>. Ele não sabe que existe Bluesky, Discord, YAML ou SQLite. Por isso foi possível traduzi-lo para JavaScript e rodá-lo no <a href="../index.html#playground">playground</a>.</p>
+</section>
+
+<section id="dependencias">
+  <h2>Quem importa quem</h2>
+  <p>Esta tabela foi tirada dos imports reais do código (os marcados com * só aparecem em <code>TYPE_CHECKING</code>, ou seja, só para anotações):</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Módulo</th><th>Importa do projeto</th></tr></thead>
+    <tbody>
+      <tr><td><code>models</code>, <code>textutils</code>, <code>i18n</code></td><td>nada</td></tr>
+      <tr><td><code>matching</code></td><td>models, textutils</td></tr>
+      <tr><td><code>storage</code></td><td>models</td></tr>
+      <tr><td><code>http</code></td><td><code>__version__</code></td></tr>
+      <tr><td><code>collectors/*</code></td><td>http, models, textutils, config*</td></tr>
+      <tr><td><code>notifiers/*</code></td><td>http, i18n, textutils, models, matching*, config*</td></tr>
+      <tr><td><code>config</code></td><td>collectors, http, matching, textutils</td></tr>
+      <tr><td><code>pipeline</code></td><td>collectors, config, matching, models, notifiers, storage</td></tr>
+      <tr><td><code>cli</code></td><td>praticamente tudo</td></tr>
+    </tbody>
+  </table></div>
+  <p>Leia de cima para baixo: cada linha só depende das de cima (mais as importações marcadas com *, que não contam ao executar). Não há ciclos de verdade. Os módulos do topo são os mais estáveis e reutilizáveis; o <code>cli.py</code>, no fundo, é o que mais muda e o que menos é reutilizado.</p>
+</section>
+
+<section id="fluxo">
+  <h2>A viagem de um post</h2>
+  <p>Vamos seguir um post real, do momento em que alguém posta no Bluesky até o alerta chegar no seu Discord:</p>
+  <ol class="steps">
+    <li><b><code>cli.main</code></b> lê o <code>.env</code> e o <code>config.yaml</code>, cria o <code>HttpClient</code>, os coletores, o <code>Store</code> e o <code>Pipeline</code>.</li>
+    <li><b><code>Pipeline.run</code></b> percorre as instâncias (PT-BR, EN) e chama <code>_run_instance</code> para cada uma.</li>
+    <li><b><code>BlueskyCollector.collect</code></b> faz uma busca por termo, recebe JSON e converte cada item em <code>Post</code> com <code>parse_post</code>. A partir daqui, ninguém mais sabe que o post veio do Bluesky.</li>
+    <li><b><code>_collect</code></b> junta os posts de todas as fontes e remove repetidos pelo <code>id</code>.</li>
+    <li><b><code>Store.is_seen</code></b> descarta o que já foi processado em execuções anteriores.</li>
+    <li><b><code>RuleEngine.evaluate</code></b> aplica as seis camadas e devolve um <code>MatchResult</code>.</li>
+    <li><b>Ordenação e limite:</b> os aprovados são ordenados por pontuação e cortados em <code>max_alerts_per_run</code>.</li>
+    <li><b><code>DiscordWebhookNotifier.send</code></b> monta o embed com <code>build_embed</code> e o envia com <code>?wait=true</code>.</li>
+    <li><b><code>Store.record</code></b> grava o post como <code>notified</code>, só depois que o Discord confirmou.</li>
+  </ol>
+  <a class="where" href="codigo.html?f=pipeline.py">acompanhe no pipeline.py</a>
+</section>
+
+<section id="composicao">
+  <h2>Raiz de composição</h2>
+  <p>Repare que o <code>Pipeline</code> não cria nada: recebe coletores, banco e fábrica de notificadores prontos. Quem cria é o <code>cmd_run</code>, no <code>cli.py</code>. Esse lugar único onde as peças são escolhidas e conectadas se chama <b>raiz de composição</b>.</p>
+<pre><code class="py">
+http = HttpClient(config.http)
+collectors = {"replay": ReplayCollector(args.replay)} if args.replay else build_collectors(config, http)
+with Store(config.storage.path, readonly=args.dry_run) as store:
+    pipeline = Pipeline(config, collectors, store, notifier_factory, dry_run=args.dry_run, ...)
+</code></pre>
+  <a class="where" href="codigo.html?f=cli.py&amp;q=def cmd_run">cli.py · cmd_run</a>
+  <p>Consequência prática: o modo <code>--replay</code>, o <code>--dry-run</code> e os testes são só <b>outras montagens</b> das mesmas peças. Não há <code>if dry_run</code> espalhado pelo código: a decisão é tomada uma vez, na raiz.</p>
+  <div class="callout analogy"><span class="ico">🔌</span><p>Pense numa mesa de som. O pipeline é a mesa; coletores e notificadores são os cabos. A CLI decide o que plugar em cada entrada. Os testes plugam cabos falsos e a mesa nem percebe.</p></div>
+</section>
+
+<section id="hexagonal">
+  <h2>Portas e adaptadores</h2>
+  <p>Existe um estilo de arquitetura chamado <b>hexagonal</b>, ou “portas e adaptadores”: o miolo da aplicação define <b>portas</b> (interfaces) e o mundo de fora se liga a elas por <b>adaptadores</b>. O ThreadPulse segue essa ideia sem dar nome a ela:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Porta (contrato)</th><th>Adaptadores</th><th>Direção</th></tr></thead>
+    <tbody>
+      <tr><td><code>Collector.collect(instance) → CollectResult</code></td><td>Bluesky, Reddit, Replay, e nos testes, <code>StaticCollector</code></td><td>dados entrando</td></tr>
+      <tr><td><code>Notifier.send(alert) → bool</code></td><td>Discord, Console, e nos testes, <code>RecordingNotifier</code></td><td>dados saindo</td></tr>
+    </tbody>
+  </table></div>
+  <p>O <code>Post</code> é a moeda comum: todo adaptador de entrada tem que produzir <code>Post</code>, e todo adaptador de saída recebe um <code>Alert</code> com um <code>Post</code> dentro.</p>
+  <p>Uma diferença honesta: o <code>Store</code> não tem contrato abstrato. O pipeline usa a classe concreta direto. Para os testes isso não atrapalha, porque o SQLite aceita um arquivo temporário. Se um dia o bot precisasse de Postgres, o primeiro passo seria extrair uma porta para o armazenamento.</p>
+</section>
+
+<section id="instancias">
+  <h2>Instâncias: o mesmo motor, várias configurações</h2>
+  <p>PT-BR e EN não são dois bots: são duas <b>instâncias</b> da mesma configuração. Cada uma tem buscas, regras, idioma e canal próprios, mas compartilham coletores, cliente HTTP e banco. O banco separa por <code>instance_id</code>, então o mesmo post pode ser descartado numa e virar alerta na outra.</p>
+  <p>Adicionar um terceiro idioma, ou uma instância “só artistas” com outro canal, é só editar o YAML.</p>
+</section>
+
+<section id="config">
+  <h2>Orientado a configuração</h2>
+  <p>A docstring do <code>config.py</code> diz: “nada de regra fica no código”. Termos, pesos, limites e canais vivem no <code>config.yaml</code>. O código só sabe <b>aplicar</b> regras, não quais são elas.</p>
+  <ul>
+    <li><b>Vantagem:</b> calibrar o bot não exige programar. Você ajusta o YAML, testa com <code>explain</code> e faz commit.</li>
+    <li><b>Custo:</b> a config precisa ser validada com cuidado, senão os erros aparecem só na execução. Por isso o <code>config.py</code> é o maior arquivo do projeto.</li>
+  </ul>
+</section>
+
+<section id="quiz">
+  <h2>Confira o que aprendeu</h2>
+  <details class="quiz"><summary>Que arquivos você precisaria mexer para adicionar o Telegram como destino dos alertas?</summary><p>Criar <code>notifiers/telegram.py</code> com uma subclasse de <code>Notifier</code>, exportá-la em <code>notifiers/__init__.py</code> e ajustar a <code>notifier_factory</code> no <code>cli.py</code> (mais os campos novos na config). O pipeline e o motor de regras não mudam.</p></details>
+  <details class="quiz"><summary>Por que o <code>matching.py</code> não importa o <code>config.py</code>, se as regras vêm da config?</summary><p>Porque o <code>config.py</code> é quem traduz o YAML em <code>Rules</code> e entrega pronto. Se o motor dependesse da config, não daria para usá-lo sem YAML (nos testes, no playground) e as dependências virariam um ciclo.</p></details>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>

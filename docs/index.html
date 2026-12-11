@@ -64,6 +64,9 @@
     <a href="#reddit">Sobre o Reddit</a>
     <a href="#testes">Testes e roadmap</a>
     <a href="#esta-doc">Sobre esta documentação</a>
+    <div class="nav-group">Estudo</div>
+    <a href="estudo/index.html">📚 Trilha de estudo →</a>
+    <a href="estudo/codigo.html">Leitor de código comentado →</a>
   </nav>
 
   <main class="content" id="content">
@@ -84,6 +87,7 @@
       <div class="btn-row">
         <a class="btn primary" href="#comecando">Começar agora →</a>
         <a class="btn" href="#playground">Testar as regras no navegador</a>
+        <a class="btn" href="estudo/index.html">📚 Estudar o código</a>
       </div>
 
       <div class="callout">
@@ -500,6 +504,7 @@ threadpulse run --once</code></pre>
         ...
         <span class="k">return</span> result</code></pre>
       <p>Candidatas naturais: Mastodon (timelines de hashtag), Lemmy, Hacker News (Algolia) e Stack Exchange.</p>
+      <p>Para um passo a passo completo, com testes, veja o <a href="estudo/13-exercicios.html#nivel-5">projeto do coletor Mastodon</a> na trilha de estudo.</p>
     </section>
 
     <!-- ================================================================ -->
@@ -532,6 +537,7 @@ threadpulse run --once</code></pre>
     <section id="esta-doc">
       <h2>Sobre esta documentação</h2>
       <p>É HTML, CSS e JavaScript puros na pasta <code>docs/</code>, sem build. O GitHub Pages serve a pasta direto.</p>
+      <p>A pasta <code>docs/estudo/</code> guarda a <a href="estudo/index.html">trilha de estudo</a>: capítulos sobre Python e arquitetura usando o bot como exemplo, e um leitor que mostra cada arquivo de <code>src/</code> com explicações ao lado. O leitor usa uma cópia do código em <code>docs/estudo/fonte/</code>.</p>
       <ol class="steps">
         <li><b>Ative o Pages</b> em <i>Settings → Pages → Build and deployment</i>: <i>Source</i> = <i>Deploy from a branch</i>, <i>Branch</i> = <code>main</code>, pasta <code>/docs</code>.</li>
         <li><b>Aguarde um ou dois minutos.</b> O endereço fica <code>https://adriansantosbfx.github.io/threadpulse/</code>.</li>

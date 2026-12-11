@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>11. Decisões e trade-offs · Trilha de estudo · ThreadPulse</title>
+  <meta name="description" content="Por que o ThreadPulse só escuta, usa regras em vez de IA, SQLite, entrega pelo menos uma vez, segredos por nome e arquitetura multi-fonte.">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="estudo.css">
+  <script>try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-page="11-decisoes.html">
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Capítulos"></nav>
+  <main class="content">
+<header class="chapter-head">
+  <div class="eyebrow">Parte 3 · Capítulo 11</div>
+  <h1>Decisões e trade-offs</h1>
+  <p class="lead">Todo projeto é uma pilha de escolhas, e cada escolha tem um custo. Engenharia sênior é menos sobre saber a resposta “certa” e mais sobre saber o que se ganha e o que se perde em cada caminho. Aqui estão as principais escolhas do ThreadPulse, com o raciocínio por trás.</p>
+  <div class="meta"><span>avançado</span><span>~ 50 min</span></div>
+</header>
+<div class="callout"><span class="ico">⚖️</span><p>Cada seção tem a <b>decisão</b>, o <b>ganho</b>, o <b>custo</b> e, quando faz sentido, <b>quando mudar de ideia</b>.</p></div>
+
+<section id="human-loop">
+  <h2>Só escutar, nunca responder</h2>
+  <p><b>Decisão:</b> o bot nunca posta, comenta, curte ou manda DM. Quem responde é uma pessoa.</p>
+  <ul>
+    <li><b>Ganho:</b> nenhuma regra de rede social contra automação é violada; nenhuma conta corre risco de banimento; a resposta tem a qualidade de um humano. O código também fica menor: não precisa de permissões de escrita.</li>
+    <li><b>Custo:</b> não escala sozinho. Se chegarem 200 alertas por dia, alguém precisa ler 200 alertas.</li>
+    <li><b>Como o custo é controlado:</b> <code>max_alerts_per_run</code>, pontuação e faixas de relevância para você ler primeiro o que importa.</li>
+  </ul>
+</section>
+
+<section id="regras">
+  <h2>Regras explicáveis em vez de IA</h2>
+  <p><b>Decisão:</b> o filtro é feito por termos, pesos e regex, e não por um modelo de linguagem.</p>
+  <ul>
+    <li><b>Ganho:</b> roda de graça e em milissegundos, sem chave de API; cada alerta mostra exatamente “por que casou”; o comportamento é previsível e testável; dá para calibrar sem programar.</li>
+    <li><b>Custo:</b> não entende sarcasmo, sinônimos que você não listou, nem contexto. Precisa de calibração manual.</li>
+    <li><b>Quando mudar:</b> uma boa evolução seria usar as regras como primeiro filtro barato e mandar só os aprovados para um modelo dar uma segunda opinião. O custo da IA cairia muito, porque ela só veria uma fração dos posts.</li>
+  </ul>
+</section>
+
+<section id="idioma">
+  <h2>Detecção de idioma por stopwords</h2>
+  <p><b>Decisão:</b> contar palavras comuns de cada idioma, em vez de usar uma biblioteca de detecção.</p>
+  <ul>
+    <li><b>Ganho:</b> zero dependências, cerca de 20 linhas, e a regra é fácil de explicar.</li>
+    <li><b>Custo:</b> só conhece português e inglês, e erra em textos muito curtos (por isso devolve <code>None</code> com menos de 3 palavras reconhecidas).</li>
+    <li><b>Por que é suficiente:</b> é só uma rede de segurança. O filtro principal de idioma é o parâmetro <code>lang</code> da busca do Bluesky; a guarda só pega o que escapa.</li>
+  </ul>
+</section>
+
+<section id="sobreposicao">
+  <h2>Não contar duas vezes o mesmo trecho</h2>
+  <p><b>Decisão:</b> quando termos se sobrepõem, só o mais forte pontua.</p>
+  <ul>
+    <li><b>Ganho:</b> você pode ter um termo genérico (<code>linktree: 2</code>) e um específico (<code>alternativa ao linktree: 4</code>) sem inflar a pontuação. A config fica mais natural de escrever.</li>
+    <li><b>Custo:</b> um pouco mais de lógica no <code>_hits</code> e uma regra a mais para entender ao calibrar.</li>
+  </ul>
+</section>
+
+<section id="sqlite">
+  <h2>SQLite como memória</h2>
+  <p><b>Decisão:</b> guardar o estado num arquivo SQLite, e não num JSON nem num banco em servidor.</p>
+  <ul>
+    <li><b>Ganho sobre JSON:</b> busca por chave sem carregar tudo, chave primária impedindo duplicatas, gravação segura (um JSON corrompido no meio da escrita perde tudo) e o <code>ON CONFLICT … WHERE status != 'notified'</code>, difícil de reproduzir à mão.</li>
+    <li><b>Ganho sobre Postgres:</b> nenhum servidor para manter; o banco inteiro é um arquivo que cabe no cache do Actions.</li>
+    <li><b>Custo:</b> uma única execução por vez escrevendo. No Actions isso é garantido pelo <code>concurrency</code> do workflow.</li>
+    <li><b>Quando mudar:</b> se vários bots precisarem compartilhar o mesmo estado ao mesmo tempo.</li>
+  </ul>
+</section>
+
+<section id="entrega">
+  <h2>Entrega “pelo menos uma vez”</h2>
+  <p><b>Decisão:</b> enviar primeiro, gravar depois.</p>
+  <div class="compare">
+    <div class="card"><h4>Gravar → enviar</h4><p>Se o envio falhar, o post já consta como visto e <b>nunca</b> será avisado. Perde-se alerta.</p></div>
+    <div class="card"><h4>Enviar → gravar (o bot)</h4><p>Se a gravação falhar depois de enviar, o post volta na próxima execução e você recebe o alerta <b>duas vezes</b>.</p></div>
+  </div>
+  <p>Entre perder uma oportunidade e receber um alerta repetido, o repetido é muito mais barato. Sistemas de mensagens chamam isso de entrega <i>at-least-once</i>. O <code>?wait=true</code> do Discord é o que torna o “enviou” confiável.</p>
+  <a class="where" href="codigo.html?f=pipeline.py&amp;q=def _deliver">pipeline.py · _deliver</a>
+</section>
+
+<section id="segredos">
+  <h2>Segredos referenciados por nome</h2>
+  <p><b>Decisão:</b> a config guarda <code>webhook_env: DISCORD_WEBHOOK_PTBR</code> (o nome da variável), nunca a URL.</p>
+  <ul>
+    <li><b>Ganho:</b> o <code>config.yaml</code> pode ir para um repositório público. O mesmo arquivo funciona no seu PC (<code>.env</code>) e no Actions (secrets).</li>
+    <li><b>Reforços:</b> o <code>config.py</code> recusa um <code>webhook_env</code> que pareça URL, e o <code>redact</code> esconde o token em todos os logs.</li>
+  </ul>
+</section>
+
+<section id="reddit">
+  <h2>Multi-fonte desde o começo</h2>
+  <p><b>Contexto:</b> o plano original era usar o Reddit. Em 2026, o Reddit fechou o JSON sem login, desligou o RSS e parou de aceitar novos pedidos de API.</p>
+  <p><b>Decisão:</b> transformar a fonte numa peça trocável e usar o Bluesky como fonte ao vivo, mantendo o coletor do Reddit desativado.</p>
+  <ul>
+    <li><b>Ganho:</b> a mudança de fonte não exigiu reescrever o motor, o banco nem o Discord. O projeto ficou preparado para Mastodon, Lemmy ou qualquer outra rede.</li>
+    <li><b>Custo:</b> manter código que não roda em produção. Ele se paga como exemplo de segunda implementação e é coberto por testes com fixtures reais.</li>
+  </ul>
+  <div class="callout analogy"><span class="ico">📌</span><p>Lição: dependa de uma plataforma externa sabendo que ela pode mudar as regras amanhã. Isolar essa dependência atrás de um contrato é o seguro.</p></div>
+</section>
+
+<section id="actions">
+  <h2>GitHub Actions + cache em vez de servidor</h2>
+  <ul>
+    <li><b>Ganho:</b> custo zero em repo público, nada para manter ligado, logs de cada execução.</li>
+    <li><b>Custo:</b> o horário do agendamento é aproximado; o cache expira em 7 dias sem uso (pior caso: reenviar alertas recentes); o agendamento é pausado após 60 dias sem atividade no repo.</li>
+    <li><b>Alternativa já prevista:</b> <code>examples/github-actions-commit-state.yml</code> guarda o banco numa branch, sem expirar, ao custo de commits automáticos.</li>
+  </ul>
+</section>
+
+<section id="educacao">
+  <h2>Ser educado com as APIs</h2>
+  <p><b>Decisão:</b> intervalo mínimo por host, respeito aos cabeçalhos de limite, backoff com jitter e desistência diante de esperas longas.</p>
+  <p><b>Por quê:</b> APIs gratuitas são um favor. Um cliente que martela a API acaba bloqueado, e um bloqueio derruba o bot inteiro. A educação é, na verdade, uma questão de disponibilidade.</p>
+</section>
+
+<section id="limites">
+  <h2>Limitações conhecidas</h2>
+  <p>Saber onde o próprio código é fraco também é parte do trabalho. Algumas que valem como ponto de partida para melhorias:</p>
+  <ul>
+    <li><code>Store</code> não tem interface abstrata (veja o <a href="09-arquitetura.html#hexagonal">capítulo 9</a>).</li>
+    <li>O <code>ReplayCollector</code> não chama <code>super().__init__</code>, o que o deixa frágil a mudanças na classe-mãe.</li>
+    <li>As bordas dos termos exigem que o vizinho não seja letra. Em japonês não há espaço entre palavras, então um termo no meio de uma frase quase nunca casaria.</li>
+    <li>Não há métrica do que foi respondido: o roadmap prevê botões no Discord para isso.</li>
+  </ul>
+  <p>Várias delas viram desafios no <a href="13-exercicios.html">capítulo 13</a>.</p>
+</section>
+
+  </main>
+</div>
+<script src="estudo.js"></script>
+</body>
+</html>
