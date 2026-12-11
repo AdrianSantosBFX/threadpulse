@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ThreadPulse — Documentação</title>
+  <meta name="description" content="Radar de intenção bilíngue (PT-BR / EN) que encontra pedidos de ajuda nas redes sociais e avisa no Discord. Só escuta: a resposta é sempre sua.">
+  <meta property="og:title" content="ThreadPulse — Documentação">
+  <meta property="og:description" content="Radar de intenção bilíngue com alertas no Discord. Só escuta, nunca posta.">
+  <meta property="og:image" content="assets/img/threadpulse-social-1200x630.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+  <script>
+    // Aplica o tema salvo antes de desenhar a página (evita "piscar").
+    try { var t = localStorage.getItem("tp-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+
+<header class="topbar">
+  <button class="icon-btn menu-btn" id="menuBtn" aria-label="Abrir menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+  <a class="brand" href="#inicio" aria-label="ThreadPulse — início">
+    <img class="logo-dark" src="assets/img/threadpulse-logo-white.svg" alt="ThreadPulse">
+    <img class="logo-light" src="assets/img/threadpulse-logo.svg" alt="ThreadPulse">
+    <span class="tag">docs · v0.1</span>
+  </a>
+  <div class="spacer"></div>
+  <a class="icon-btn" href="https://github.com/AdrianSantosBFX/threadpulse" target="_blank" rel="noopener" aria-label="Repositório no GitHub">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+  </a>
+  <button class="icon-btn" id="themeBtn" aria-label="Alternar tema claro/escuro">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Seções">
+    <input class="search" id="navSearch" type="search" placeholder="Filtrar seções…  ( / )" aria-label="Filtrar seções">
+    <div class="nav-group">Introdução</div>
+    <a href="#inicio">Visão geral</a>
+    <a href="#por-que">Por que não é só palavra-chave</a>
+    <a href="#comecando">Começando em 5 minutos</a>
+    <div class="nav-group">Uso</div>
+    <a href="#comandos">Comandos</a>
+    <a href="#configuracao">Configuração</a>
+    <a href="#termos">Sintaxe dos termos</a>
+    <a href="#pontuacao">Como a pontuação funciona</a>
+    <a href="#playground">Playground de regras</a>
+    <a href="#discord">O alerta no Discord</a>
+    <div class="nav-group">Rodar em produção</div>
+    <a href="#actions">GitHub Actions (grátis)</a>
+    <a href="#local">No seu computador</a>
+    <a href="#robustez">Robustez</a>
+    <div class="nav-group">Por dentro</div>
+    <a href="#arquitetura">Arquitetura</a>
+    <a href="#nova-fonte">Adicionando uma fonte</a>
+    <a href="#reddit">Sobre o Reddit</a>
+    <a href="#testes">Testes e roadmap</a>
+    <a href="#esta-doc">Sobre esta documentação</a>
+  </nav>
+
+  <main class="content" id="content">
+
+    <!-- ================================================================ -->
+    <section id="inicio" class="hero">
+      <div class="eyebrow">Social listening · PT-BR / EN</div>
+      <h1>Encontre quem está <em>pedindo ajuda</em>.<br>Responda você mesmo.</h1>
+      <p class="lead">O ThreadPulse procura posts recentes de pessoas pedindo ajuda (“alguém recomenda uma alternativa ao Linktree?”, “need a Discord bot for my stream”), descarta o ruído e manda para um canal do Discord só o que vale uma resposta.</p>
+      <div class="badges">
+        <span class="badge">Python ≥ 3.10</span>
+        <span class="badge">Bluesky ao vivo</span>
+        <span class="badge">Discord Webhooks</span>
+        <span class="badge">SQLite</span>
+        <span class="badge">GitHub Actions</span>
+        <span class="badge">MIT</span>
+      </div>
+      <div class="btn-row">
+        <a class="btn primary" href="#comecando">Começar agora →</a>
+        <a class="btn" href="#playground">Testar as regras no navegador</a>
+      </div>
+
+      <div class="callout">
+        <span class="ico">👂</span>
+        <p><b>Só escuta.</b> O ThreadPulse nunca posta, comenta, curte ou manda DM. Ele lê, filtra e prioriza. Quem responde é sempre uma pessoa (<i>human-in-the-loop</i>).</p>
+      </div>
+
+      <svg class="pulse-line" viewBox="0 0 600 34" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 17 H220 L238 4 L256 30 L274 10 L288 17 H600" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+      </svg>
+      <div class="pipeline" aria-label="Fluxo de uma execução">
+        <div class="stage"><b>Coletar</b><span>Bluesky, replay (e Reddit, desativado) via HTTP com rate limit</span></div>
+        <div class="stage"><b>Deduplicar</b><span>SQLite lembra o que já foi visto por instância</span></div>
+        <div class="stage"><b>Triagem</b><span>perfil + intenção − lista negativa</span></div>
+        <div class="stage"><b>Priorizar</b><span>pontuação e limite de alertas por execução</span></div>
+        <div class="stage"><b>Notificar</b><span>embed no canal certo: <code>#radar-ptbr</code> ou <code>#radar-en</code></span></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="por-que">
+      <h2>Por que não é “só um alerta de palavra-chave”</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Alerta comum</th><th>ThreadPulse</th></tr></thead>
+        <tbody>
+          <tr><td><b>Critério</b></td><td>qualquer ocorrência da palavra</td><td><b>perfil</b> (quem é) + <b>intenção</b> (o que precisa) − <b>lista negativa</b></td></tr>
+          <tr><td><code>site</code></td><td>casa com “website”, “parasite”…</td><td>palavra inteira, sem acento, sem maiúsculas</td></tr>
+          <tr><td><b>Idiomas</b></td><td>um filtro genérico</td><td><b>instâncias independentes</b> (PT-BR e EN), cada uma com buscas, dicionários, negativas e canal próprios</td></tr>
+          <tr><td><b>Prioridade</b></td><td>ordem de chegada</td><td><b>pontuação</b> explicada no próprio alerta (“por que casou”)</td></tr>
+          <tr><td><b>Vagas, “for free”, concorrentes</b></td><td>chegam junto</td><td>descartados antes de chegar</td></tr>
+          <tr><td><b>Entrega</b></td><td>e-mail ou painel</td><td><b>embed no Discord</b> com link direto para responder</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="comecando">
+      <h2>Começando em 5 minutos</h2>
+      <p>Você só precisa de Python 3.10 ou mais novo. A demo do passo 2 roda sem rede e sem nenhuma credencial.</p>
+      <ol class="steps">
+        <li><b>Clonar e instalar</b>
+          <div class="tabs" data-tabs>
+            <div class="tab-list" role="tablist">
+              <button role="tab" aria-selected="true">Windows</button>
+              <button role="tab" aria-selected="false">Linux / macOS</button>
+            </div>
+            <div class="tab-panel" role="tabpanel"><pre><code>git clone https://github.com/AdrianSantosBFX/threadpulse
+cd threadpulse
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"</code></pre></div>
+            <div class="tab-panel" role="tabpanel" hidden><pre><code>git clone https://github.com/AdrianSantosBFX/threadpulse
+cd threadpulse
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"</code></pre></div>
+          </div>
+        </li>
+        <li><b>Ver a demo offline</b>
+          <pre><code>threadpulse run --dry-run --replay examples/sample_posts.json</code></pre>
+          Usa os 11 posts de exemplo de <code>examples/sample_posts.json</code> e imprime no terminal o que viraria alerta.
+        </li>
+        <li><b>Preencher os segredos</b>
+          <pre><code><span class="c"># Windows: copy .env.example .env</span>
+cp .env.example .env</code></pre>
+          Preencha <code>DISCORD_WEBHOOK_PTBR</code>, <code>DISCORD_WEBHOOK_EN</code>, <code>BLUESKY_HANDLE</code> e <code>BLUESKY_APP_PASSWORD</code>. O <code>.env</code> já está no <code>.gitignore</code>.
+        </li>
+        <li><b>Conferir tudo</b>
+          <pre><code>threadpulse check-config
+threadpulse test-webhook -i pt-br</code></pre>
+        </li>
+        <li><b>Coletar de verdade, primeiro só no terminal, depois valendo</b>
+          <pre><code>threadpulse run --dry-run
+threadpulse run --once</code></pre>
+        </li>
+      </ol>
+
+      <div class="cards">
+        <div class="card">
+          <h4>🔗 Webhook do Discord</h4>
+          <p>Canal → <i>Editar canal</i> → <i>Integrações</i> → <i>Webhooks</i> → <i>Novo webhook</i> → <i>Copiar URL</i>. Crie um canal por instância, como <code>#radar-ptbr</code> e <code>#radar-en</code>.</p>
+        </div>
+        <div class="card">
+          <h4>🦋 Senha de app do Bluesky</h4>
+          <p>bsky.app → <i>Configurações</i> → <i>Privacidade e segurança</i> → <i>Senhas de app</i>. Use uma senha de app, <b>nunca</b> a senha da conta: ela pode ser revogada e não dá acesso às DMs.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="comandos">
+      <h2>Comandos</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Comando</th><th>O que faz</th></tr></thead>
+        <tbody>
+          <tr><td><code>threadpulse run --once</code></td><td>uma execução (para cron ou Actions)</td></tr>
+          <tr><td><code>threadpulse run --dry-run</code></td><td>coleta de verdade, imprime no terminal, não envia nem grava</td></tr>
+          <tr><td><code>threadpulse run --loop --interval 20</code></td><td>fica rodando a cada 20 min (<kbd>Ctrl</kbd>+<kbd>C</kbd> sai)</td></tr>
+          <tr><td><code>threadpulse run -i en</code></td><td>só uma instância (pode repetir <code>-i</code>)</td></tr>
+          <tr><td><code>threadpulse run --dry-run --ignore-seen</code></td><td>reavalia posts já vistos, para calibrar regras</td></tr>
+          <tr><td><code>threadpulse run --max-alerts 5</code></td><td>limite de alertas por instância nesta execução</td></tr>
+          <tr><td><code>threadpulse run --replay arquivo.json</code></td><td>usa posts de um arquivo em vez das redes</td></tr>
+          <tr><td><code>threadpulse explain -i pt-br --text "..."</code></td><td>mostra, termo a termo, por que um texto passa ou não (aceita também <code>--title</code>, <code>--body</code>, <code>--file</code> e <code>--age-minutes</code>)</td></tr>
+          <tr><td><code>threadpulse check-config</code></td><td>valida config, segredos e coletores</td></tr>
+          <tr><td><code>threadpulse test-webhook -i pt-br</code></td><td>manda um embed de teste para o canal da instância</td></tr>
+          <tr><td><code>threadpulse stats</code></td><td>resumo do banco: alertas, descartes, últimas execuções</td></tr>
+        </tbody>
+      </table></div>
+      <p>Opções globais: <code>--env-file</code> (padrão <code>.env</code>) e <code>--version</code>.</p>
+      <h3>Códigos de saída</h3>
+      <div class="cards">
+        <div class="card"><h4><code>0</code> ok</h4><p>Execução concluída, mesmo sem nenhum alerta.</p></div>
+        <div class="card"><h4><code>1</code> configuração</h4><p><code>config.yaml</code> ou segredos inválidos. A mensagem diz o campo exato.</p></div>
+        <div class="card"><h4><code>2</code> nada coletado</h4><p>Zero posts e houve erros. Costuma ser bloqueio ou credencial errada.</p></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="configuracao">
+      <h2>Configuração (<code>config.yaml</code>)</h2>
+      <p>O <code>config.yaml</code> não guarda segredos e pode ir para o Git. Cada <b>instância</b> tem fontes, regras e canal próprios:</p>
+<pre><code><span class="k">instances:</span>
+  - <span class="k">id:</span> pt-br
+    <span class="k">label:</span> PT-BR                 <span class="c"># aparece como [PT-BR] no alerta</span>
+    <span class="k">language:</span> pt                 <span class="c"># filtro de idioma da busca + guarda de idioma</span>
+    <span class="k">webhook_env:</span> DISCORD_WEBHOOK_PTBR   <span class="c"># NOME da variável, nunca a URL</span>
+    <span class="k">color:</span> <span class="s">"#22C55E"</span>
+    <span class="k">sources:</span>
+      <span class="k">bluesky:</span> { lang: pt, queries: [linktree, site pessoal, bot discord] }
+    <span class="k">rules:</span>
+      <span class="k">must_match:</span>                <span class="c"># camada Perfil: precisa de ≥1 termo de cada grupo</span>
+        - name: perfil
+          weight: <span class="n">2</span>
+          terms: [streamer, twitch, ilustrador*, dev indie]
+      <span class="k">intent_keywords:</span>           <span class="c"># camada Intenção: termo → peso</span>
+        alternativa ao linktree: <span class="n">4</span>
+        bot ... servidor: <span class="n">3</span>
+      <span class="k">signal_keywords:</span> { <span class="s">"?"</span>: <span class="n">1</span>, alguem recomenda: <span class="n">2</span> }   <span class="c"># somam até signal_cap</span>
+      <span class="k">penalty_keywords:</span> { tutorial: <span class="n">1</span>, lancei: <span class="n">2</span> }       <span class="c"># tiram pontos</span>
+      <span class="k">negative_keywords:</span> [de graca, clt, vaga, faco sites]  <span class="c"># descartam na hora</span></code></pre>
+
+      <h3>Herança com <code>defaults.rules</code></h3>
+      <p><code>defaults.rules</code> vale para todas as instâncias. As listas <code>negative_keywords</code>, <code>blocked_authors</code> e <code>negative_flairs</code> dos defaults são <b>somadas</b> às da instância; todas as outras chaves são <b>sobrescritas</b> pela instância.</p>
+
+      <h3>Parâmetros das regras</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Chave</th><th>Padrão no projeto</th><th>Para que serve</th></tr></thead>
+        <tbody>
+          <tr><td><code>max_age_hours</code></td><td>12</td><td>posts mais velhos que isso são ignorados (e nem são gravados)</td></tr>
+          <tr><td><code>min_score</code></td><td>6</td><td>pontuação mínima para virar alerta</td></tr>
+          <tr><td><code>title_weight</code></td><td>1.5</td><td>termo encontrado no título vale ×1,5</td></tr>
+          <tr><td><code>min_intent_hits</code></td><td>1</td><td>quantos termos de intenção são obrigatórios</td></tr>
+          <tr><td><code>max_hits_per_group</code></td><td>3</td><td>teto de termos contados por grupo de perfil (evita post “recheado”)</td></tr>
+          <tr><td><code>signal_cap</code></td><td>3</td><td>os sinais de pedido de ajuda somam no máximo isso</td></tr>
+          <tr><td><code>max_gap_words</code></td><td>4</td><td>quantas palavras cabem no meio de um termo com <code>...</code></td></tr>
+          <tr><td><code>skip_nsfw</code> / <code>skip_replies</code></td><td>true</td><td>descarta NSFW e respostas (foco em posts novos)</td></tr>
+          <tr><td><code>language_guard</code></td><td>true</td><td>evita post em inglês caindo na instância PT-BR e vice-versa</td></tr>
+          <tr><td><code>blocked_authors</code></td><td>AutoModerator</td><td>autores ignorados</td></tr>
+          <tr><td><code>negative_flairs</code></td><td>Hiring, For Hire…</td><td>flairs (Reddit) que descartam o post</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Seções globais</h3>
+      <div class="cards">
+        <div class="card"><h4><code>http</code></h4><p>timeout, tentativas, espera máxima aceitável e user-agent.</p></div>
+        <div class="card"><h4><code>discord</code></h4><p>nome e avatar do bot, <code>max_alerts_per_run</code> (15), tamanho do trecho (350) e intervalo entre mensagens.</p></div>
+        <div class="card"><h4><code>storage</code></h4><p>caminho do SQLite (<code>data/threadpulse.db</code>) e retenção (14 dias).</p></div>
+        <div class="card"><h4><code>collectors</code></h4><p>liga/desliga cada fonte. Bluesky: <code>auth</code> (auto, app_password, anonymous), <code>limit</code>, <code>sort</code>.</p></div>
+      </div>
+
+      <h3>Variáveis de ambiente</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Variável</th><th>Uso</th></tr></thead>
+        <tbody>
+          <tr><td><code>DISCORD_WEBHOOK_PTBR</code>, <code>DISCORD_WEBHOOK_EN</code></td><td>URL do webhook de cada instância (o nome vem de <code>webhook_env</code>)</td></tr>
+          <tr><td><code>BLUESKY_HANDLE</code>, <code>BLUESKY_APP_PASSWORD</code></td><td>login no Bluesky com senha de app</td></tr>
+          <tr><td><code>LOG_LEVEL</code></td><td>opcional, ex.: <code>DEBUG</code></td></tr>
+          <tr><td><code>THREADPULSE_CONFIG</code>, <code>THREADPULSE_DB</code></td><td>opcional, outro caminho para a config ou o banco</td></tr>
+          <tr><td><code>THREADPULSE_USER_AGENT</code></td><td>opcional, user-agent próprio</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="termos">
+      <h2>Sintaxe dos termos</h2>
+      <p>Tudo é comparado <b>sem maiúsculas e sem acento</b> (<code>configuração</code> = <code>configuracao</code>). Hífen, espaço e <code>_</code> são equivalentes.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Termo</th><th>Casa com</th><th>Não casa com</th></tr></thead>
+        <tbody>
+          <tr><td><code>site</code></td><td>“meu site novo”</td><td>“website”</td></tr>
+          <tr><td><code>stream*</code></td><td>streamer, streaming</td><td>livestream</td></tr>
+          <tr><td><code>*stream*</code></td><td>livestream, streamer</td><td>—</td></tr>
+          <tr><td><code>bot ... servidor</code></td><td>“bot pro meu servidor” (até <code>max_gap_words</code> palavras no meio)</td><td>“bot” e “servidor” em frases distantes</td></tr>
+          <tr><td><code>boas vindas</code></td><td>“boas-vindas”</td><td>—</td></tr>
+          <tr><td><code>re:\bbots?\b</code></td><td>regex aplicada ao texto já normalizado</td><td>—</td></tr>
+        </tbody>
+      </table></div>
+      <p>Os termos podem ser escritos como mapa (<code>termo: peso</code>), lista (<code>[termo, ...]</code>, peso 1) ou lista de objetos (<code>{term: x, weight: y}</code>). Termos repetidos geram aviso no <code>check-config</code>.</p>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="pontuacao">
+      <h2>Como a pontuação funciona</h2>
+      <div class="formula">
+        score = <span class="plus">Σ perfil</span> (peso do grupo × 1,5 se estiver no título)<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="plus">+ Σ intenção</span> (peso × 1,5 se estiver no título)<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="plus">+ min(Σ sinais, signal_cap)</span><br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="minus">− Σ penalidades</span>
+      </div>
+      <h3>As camadas, em ordem</h3>
+      <p>Um post só vira alerta se passar por <b>todas</b>:</p>
+      <ol class="gates">
+        <li><span><b>Portões rápidos:</b> idade máxima, autor bloqueado, NSFW, reply, flair negativa.</span></li>
+        <li><span><b>Lista negativa:</b> qualquer termo negativo descarta na hora (vaga CLT, “for free”…).</span></li>
+        <li><span><b>Guarda de idioma:</b> palpite por contagem de palavras comuns de cada idioma.</span></li>
+        <li><span><b>must_match:</b> cada grupo (ex.: “perfil”) precisa de pelo menos um termo.</span></li>
+        <li><span><b>Intenção:</b> pelo menos <code>min_intent_hits</code> termos de dor ou necessidade.</span></li>
+        <li><span><b>Pontuação:</b> o total precisa ser ≥ <code>min_score</code>.</span></li>
+      </ol>
+      <div class="callout"><span class="ico">🧩</span><p>Quando dois termos casam no mesmo trecho (“alternativa ao linktree” e “linktree”), só o mais forte pontua.</p></div>
+      <h3>Faixas de relevância</h3>
+      <div class="cards">
+        <div class="card"><h4>🔥 alta</h4><p>score ≥ 2 × <code>min_score</code></p></div>
+        <div class="card"><h4>⚡ média</h4><p>score ≥ 1,4 × <code>min_score</code></p></div>
+        <div class="card"><h4>• base</h4><p>passou no mínimo</p></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="playground">
+      <h2>Playground de regras</h2>
+      <p>O mesmo motor do <code>threadpulse explain</code>, rodando no seu navegador. Cole um post e veja, termo a termo, por que ele passa ou não.</p>
+      <div class="playground">
+        <div class="pg-panel">
+          <div class="pg-row">
+            <div><label for="pgInstance">Instância</label><select id="pgInstance"></select></div>
+            <div><label for="pgAge">Idade do post (min)</label><input id="pgAge" type="number" min="0" value="10"></div>
+          </div>
+          <label for="pgTitle">Título (opcional, como no Reddit)</label>
+          <input id="pgTitle" type="text" placeholder="O Bluesky não tem título">
+          <label for="pgText">Texto do post</label>
+          <textarea id="pgText">Faço live na Twitch e queria um bot pro meu servidor do discord avisar quando entro em live. Alguém sabe como configurar?</textarea>
+          <label>Exemplos de <code>examples/sample_posts.json</code></label>
+          <div class="chips" id="pgExamples"></div>
+          <div class="rules-src" id="rulesSrc"><span class="dot"></span>Carregando regras…</div>
+        </div>
+        <div class="pg-panel" id="pgResult" aria-live="polite"></div>
+      </div>
+      <p style="margin-top:14px">Fluxo recomendado: rode <code>run --dry-run</code> por alguns dias, procure falsos positivos e negativos, ajuste termos e pesos, e confira com <code>explain</code> antes de commitar.</p>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="discord">
+      <h2>O alerta no Discord</h2>
+      <p>Cada alerta é um embed com título-link, trecho do post, origem, idade, relevância, os termos que casaram e um link para responder manualmente.</p>
+      <div class="discord" aria-label="Exemplo de alerta no Discord">
+        <div class="d-msg">
+          <div class="d-avatar"><img src="assets/img/threadpulse-mark.svg" alt=""></div>
+          <div>
+            <span class="d-name">ThreadPulse</span><span class="d-bot">APP</span><span class="d-time">Hoje às 14:32</span>
+            <div class="d-embed">
+              <div class="d-author">ana.desenha.bsky.social</div>
+              <div class="d-title">[PT-BR] Sou ilustradora e tô cansada do Linktree, queria uma página de links mais com a…</div>
+              <div class="d-desc">Sou ilustradora e tô cansada do Linktree, queria uma página de links mais com a minha cara pra colocar na bio. Alguém recomenda algum jeito de fazer um site próprio sem gastar uma fortuna?</div>
+              <div class="d-fields">
+                <div><b>Origem</b>Bluesky · busca "linktree"</div>
+                <div><b>Publicado</b>há 35 min</div>
+                <div><b>Relevância</b><span id="embedScore">🔥 alta</span></div>
+                <div class="full"><b>Por que casou</b><span id="embedWhy">• perfil: ilustrador*<br>• intenção: pagina de links (+3), site proprio (+3)<br>• sinais: alguem recomenda (+2), ? (+1)</span></div>
+                <div class="full"><b>Engajamento</b>4 curtidas · 2 respostas · 0 reposts</div>
+                <div class="full"><b>Ação</b><a href="#discord">Abrir e responder manualmente</a></div>
+              </div>
+              <div class="d-footer">ThreadPulse · pt-br · só escuta — a resposta é sua</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <h3>Segurança do envio</h3>
+      <ul>
+        <li><code>allowed_mentions</code> vazio: um post com <code>@everyone</code> não pinga ninguém.</li>
+        <li>Markdown e links mascarados <code>[texto](url)</code> do post são neutralizados.</li>
+        <li>Limites do Discord respeitados: título 256, campo 1024 e 6000 caracteres no total.</li>
+        <li>A URL do webhook é segredo e nunca aparece inteira em logs.</li>
+      </ul>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="actions">
+      <h2>Rodando de graça no GitHub Actions</h2>
+      <p>O workflow <code>.github/workflows/threadpulse.yml</code> já vem pronto.</p>
+      <ol class="steps">
+        <li><b>Suba o repositório no GitHub.</b></li>
+        <li><b>Cadastre os segredos</b> em <i>Settings → Secrets and variables → Actions → New repository secret</i>: <code>DISCORD_WEBHOOK_PTBR</code>, <code>DISCORD_WEBHOOK_EN</code>, <code>BLUESKY_HANDLE</code> e <code>BLUESKY_APP_PASSWORD</code>.</li>
+        <li><b>Rode uma vez à mão</b> na aba <i>Actions</i> → <i>ThreadPulse</i> → <i>Run workflow</i>. Marque <i>dry-run</i> se quiser só ver o log.</li>
+        <li><b>Pronto.</b> Depois disso ele roda sozinho a cada 20 minutos.</li>
+      </ol>
+
+      <h3>Onde fica o estado (SQLite)</h3>
+      <p>O banco fica no cache do Actions. Cada execução restaura o mais recente pelo prefixo <code>threadpulse-db-</code> e salva uma chave nova. O passo de salvar usa <code>if: always()</code>, então o que já foi notificado fica gravado mesmo se a execução falhar. A <code>concurrency</code> do workflow impede duas execuções disputando o mesmo banco.</p>
+      <div class="callout warn"><span class="ico">⏳</span><p>Se o cache expirar (7 dias sem uso), o pior caso é reenviar alertas das últimas <code>max_age_hours</code>. Para um banco que nunca expira, use <code>examples/github-actions-commit-state.yml</code>, que guarda o <code>.db</code> numa branch <code>state</code>.</p></div>
+
+      <h3>Custos e limites</h3>
+      <div class="table-wrap"><table>
+        <tbody>
+          <tr><td><b>Repo público</b></td><td>minutos gratuitos nos runners padrão; os segredos continuam protegidos.</td></tr>
+          <tr><td><b>Repo privado</b></td><td>consome a cota do plano (2.000 min/mês no Free). Cada execução conta cerca de 1 min: use <code>cron: "*/30 * * * *"</code> (≈ 1.440 min/mês).</td></tr>
+          <tr><td><b>Inatividade</b></td><td>em repo público, o GitHub desativa agendamentos após 60 dias sem atividade. Um commit qualquer reativa.</td></tr>
+          <tr><td><b>Horário</b></td><td>o <code>schedule</code> é aproximado: atrasos de alguns minutos são normais.</td></tr>
+          <tr><td><b>403 no Bluesky</b></td><td>se a busca anônima for bloqueada a partir dos IPs do Actions, a senha de app resolve: a busca passa pelo seu PDS.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="local">
+      <h2>Rodando no seu computador</h2>
+      <pre><code>threadpulse run --loop --interval 20   <span class="c"># simples: deixa um terminal aberto</span></code></pre>
+      <div class="tabs" data-tabs>
+        <div class="tab-list" role="tablist">
+          <button role="tab" aria-selected="true">Windows (Agendador)</button>
+          <button role="tab" aria-selected="false">Linux / macOS (cron)</button>
+        </div>
+        <div class="tab-panel" role="tabpanel">
+          <p style="margin-top:12px">Crie uma tarefa no <b>Agendador de Tarefas</b> que repete a cada 20 min, com:</p>
+          <ul>
+            <li><b>Programa:</b> <code>C:\caminho\threadpulse\.venv\Scripts\threadpulse.exe</code></li>
+            <li><b>Argumentos:</b> <code>run --once</code></li>
+            <li><b>Iniciar em:</b> <code>C:\caminho\threadpulse</code></li>
+          </ul>
+        </div>
+        <div class="tab-panel" role="tabpanel" hidden>
+          <pre><code>*/20 * * * * cd /caminho/threadpulse &amp;&amp; .venv/bin/threadpulse run --once &gt;&gt; data/cron.log 2&gt;&amp;1</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="robustez">
+      <h2>Robustez</h2>
+      <div class="cards">
+        <div class="card"><h4>HTTP cuidadoso</h4><p>Timeout em toda chamada, intervalo mínimo por host, leitura de <code>Retry-After</code> e <code>X-RateLimit-*</code>, backoff exponencial com jitter, e desistência quando a API pede uma espera longa demais.</p></div>
+        <div class="card"><h4>Falhas isoladas</h4><p>Uma busca que falha não derruba as outras; um 403 desliga só aquele coletor naquela execução.</p></div>
+        <div class="card"><h4>Entrega garantida</h4><p>Um post só vira <code>notified</code> depois que o Discord confirma (<code>?wait=true</code>). Se falhar, volta na próxima execução.</p></div>
+        <div class="card"><h4>Sem enxurrada</h4><p>No máximo <code>max_alerts_per_run</code> por instância. O excedente (os de menor pontuação) fica para a próxima.</p></div>
+        <div class="card"><h4>Banco enxuto</h4><p>Descartados são gravados para não serem reavaliados; posts velhos não. Retenção configurável.</p></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="arquitetura">
+      <h2>Arquitetura</h2>
+      <p>O motor de regras, o banco e o Discord não sabem de qual rede veio o post: tudo vira um <code>Post</code> normalizado, com <code>id</code> prefixado pela fonte (<code>bluesky:at://…</code>, <code>reddit:t3_abc123</code>).</p>
+<pre class="tree"><code>threadpulse/
+├── config.yaml                <span class="note"># instâncias, fontes, dicionários e pesos (sem segredos)</span>
+├── .env.example               <span class="note"># nomes das variáveis secretas</span>
+├── pyproject.toml             <span class="note"># pacote instalável → comando `threadpulse`</span>
+├── <span class="dir">src/threadpulse/</span>
+│   ├── cli.py                 <span class="note"># run / explain / check-config / test-webhook / stats</span>
+│   ├── config.py              <span class="note"># leitura + validação com mensagens precisas</span>
+│   ├── matching.py            <span class="note"># compilador de termos + motor de pontuação</span>
+│   ├── pipeline.py            <span class="note"># coletar → deduplicar → avaliar → notificar → gravar</span>
+│   ├── storage.py             <span class="note"># SQLite (dedup, histórico, retenção)</span>
+│   ├── http.py                <span class="note"># timeouts, retry, backoff, rate limit por host</span>
+│   ├── models.py · textutils.py · i18n.py
+│   ├── <span class="dir">collectors/</span>
+│   │   ├── base.py            <span class="note"># contrato para novas fontes</span>
+│   │   ├── bluesky.py         <span class="note"># fonte ao vivo (senha de app ou anônimo)</span>
+│   │   ├── reddit.py          <span class="note"># legado: RSS/JSON (desativado)</span>
+│   │   └── replay.py          <span class="note"># posts de um JSON local (demo/calibração)</span>
+│   └── <span class="dir">notifiers/</span>
+│       ├── discord.py         <span class="note"># embeds + rate limit + allowed_mentions</span>
+│       └── console.py         <span class="note"># saída do --dry-run</span>
+├── <span class="dir">examples/</span>                  <span class="note"># sample_posts.json, workflow com estado em branch</span>
+├── <span class="dir">tests/</span>                     <span class="note"># pytest, sem rede</span>
+├── <span class="dir">docs/</span>                      <span class="note"># esta documentação (GitHub Pages)</span>
+└── <span class="dir">.github/workflows/</span>         <span class="note"># threadpulse.yml (agendamento) · tests.yml (CI)</span></code></pre>
+
+      <h3>O que acontece em uma execução</h3>
+      <ol>
+        <li>Para cada instância ativa, cada coletor configurado busca posts. Um coletor com bug ou bloqueio registra o erro e os outros seguem.</li>
+        <li>Posts repetidos entre fontes ou buscas são unidos pelo <code>id</code>.</li>
+        <li>Posts já vistos naquela instância são pulados (a não ser com <code>--ignore-seen</code>).</li>
+        <li>O <code>RuleEngine</code> avalia cada post novo. Descartados vão para o banco como <code>rejected</code> com o motivo.</li>
+        <li>Os aprovados são ordenados por pontuação e cortados em <code>max_alerts_per_run</code>.</li>
+        <li>Cada alerta é enviado; só os confirmados viram <code>notified</code>.</li>
+        <li>No fim, o banco é podado pela retenção e a execução é registrada na tabela <code>runs</code>.</li>
+      </ol>
+
+      <h3>Banco de dados</h3>
+<pre><code><span class="k">posts</span>(instance_id, post_id, source, status <span class="c">-- 'notified' | 'rejected'</span>,
+      score, reason, title, url, created_at, processed_at)   <span class="c">-- PK (instance_id, post_id)</span>
+<span class="k">runs</span>(id, started_at, finished_at, dry_run, fetched, new, matched, sent, errors)</code></pre>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="nova-fonte">
+      <h2>Adicionando uma fonte</h2>
+      <ol class="steps">
+        <li><b>Crie o coletor</b> em <code>src/threadpulse/collectors/minha_fonte.py</code> com uma subclasse de <code>Collector</code>.</li>
+        <li><b>Converta cada item em <code>Post</code></b> com id prefixado: <code>"minhafonte:&lt;id&gt;"</code>.</li>
+        <li><b>Registre a classe</b> em <code>collectors/__init__.py</code> (<code>REGISTRY</code>).</li>
+        <li><b>Use na config:</b> <code>collectors.minha_fonte</code> e <code>instances[].sources.minha_fonte</code>.</li>
+      </ol>
+<pre><code><span class="k">class</span> MastodonCollector(Collector):
+    name = <span class="s">"mastodon"</span>
+    SETTINGS_DEFAULTS = {<span class="s">"enabled"</span>: <span class="k">True</span>, <span class="s">"limit"</span>: <span class="n">40</span>}
+    SOURCE_DEFAULTS = {<span class="s">"hashtags"</span>: []}
+
+    <span class="k">def</span> collect(self, instance) -&gt; CollectResult:
+        result = CollectResult()
+        <span class="c"># self.http já tem timeout, retry e rate limit.</span>
+        <span class="c"># Nunca levante por falha de rede: anote em result.errors.</span>
+        ...
+        <span class="k">return</span> result</code></pre>
+      <p>Candidatas naturais: Mastodon (timelines de hashtag), Lemmy, Hacker News (Algolia) e Stack Exchange.</p>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="reddit">
+      <h2>Sobre o Reddit (dezembro/2026)</h2>
+      <p>O plano original usava RSS/JSON público do Reddit. Essas portas fecharam em 2026:</p>
+      <ul>
+        <li><b>JSON sem login:</b> responde 403 desde o fim de maio/2026;</li>
+        <li><b>RSS:</b> desligado em meados de novembro/2026 (hoje responde <i>Not Found</i>);</li>
+        <li><b>API:</b> novos pedidos de acesso encerrados em 31/10/2026; o acesso público restante acaba em março/2027.</li>
+      </ul>
+      <p>Por isso a arquitetura é <b>multi-fonte</b> e a fonte ao vivo padrão é o <b>Bluesky</b>: busca gratuita, filtro nativo de idioma e uma comunidade grande de criadores brasileiros. O coletor do Reddit continua no código, testado com fixtures no formato real, mas fica desativado (<code>collectors.reddit.enabled: false</code>). Se for ligado sem uma rota que funcione, ele para no primeiro 403 e explica o motivo no log.</p>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="testes">
+      <h2>Testes e roadmap</h2>
+      <pre><code>pytest</code></pre>
+      <p>Os testes não acessam a rede: cobrem o compilador de termos, a pontuação, a config, o SQLite, o retry e rate limit do HTTP, o parsing do Bluesky e do Reddit (RSS e JSON), a montagem dos embeds e o pipeline de ponta a ponta. O CI (<code>tests.yml</code>) roda em Python 3.10, 3.12 e 3.13 e executa a demo de replay.</p>
+      <h3>Roadmap</h3>
+      <ul>
+        <li>☐ Coletor Mastodon/Lemmy</li>
+        <li>☐ Botões ou reações no Discord para marcar “respondido” e alimentar métricas</li>
+        <li>☐ Imagem Docker para self-hosting</li>
+        <li>☐ Relatório semanal (temas mais pedidos, horários de pico)</li>
+      </ul>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="esta-doc">
+      <h2>Sobre esta documentação</h2>
+      <p>É HTML, CSS e JavaScript puros na pasta <code>docs/</code>, sem build. O GitHub Pages serve a pasta direto.</p>
+      <ol class="steps">
+        <li><b>Ative o Pages</b> em <i>Settings → Pages → Build and deployment</i>: <i>Source</i> = <i>Deploy from a branch</i>, <i>Branch</i> = <code>main</code>, pasta <code>/docs</code>.</li>
+        <li><b>Aguarde um ou dois minutos.</b> O endereço fica <code>https://adriansantosbfx.github.io/threadpulse/</code>.</li>
+        <li><b>Para ver localmente</b>, rode na raiz do projeto e abra <code>http://localhost:8000/docs/</code>:
+          <pre><code>python -m http.server 8000</code></pre>
+        </li>
+      </ol>
+      <p>O playground lê o <code>config.yaml</code> do branch <code>main</code> no GitHub, então as regras ficam sempre iguais às do bot. Sem internet, ele usa a cópia em <code>docs/assets/config.snapshot.json</code>. O motor fica em <code>docs/assets/matcher.js</code>, uma tradução direta do <code>matching.py</code>: se mudar a lógica no Python, mude lá também.</p>
+
+      <footer class="footer">
+        <img src="assets/img/threadpulse-mark.svg" alt="">
+        <span>ThreadPulse · MIT · por Adrian Rollim Santos</span>
+        <a href="https://github.com/AdrianSantosBFX/threadpulse" target="_blank" rel="noopener">GitHub</a>
+      </footer>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js" defer></script>
+<script src="assets/matcher.js" defer></script>
+<script src="assets/app.js" defer></script>
+</body>
+</html>
